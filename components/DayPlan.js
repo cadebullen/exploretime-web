@@ -10,6 +10,7 @@ import {
 } from "@/lib/planOrder";
 import { TIME_RANGE_LABELS, formatClock } from "@/lib/openingHours";
 import { DURATION_OPTIONS, formatDuration, visitMinutes } from "@/lib/timeline";
+import { formatTemp, useTempUnit } from "@/lib/units";
 
 // The places planned for one day, grouped by time of day. Reorder by dragging
 // (also between times of day) or with the up/down buttons.
@@ -32,6 +33,7 @@ export default function DayPlan({
   onMoveToDay = () => {},
 }) {
   const [openDetails, setOpenDetails] = useState(null); // place id
+  const [unit] = useTempUnit();
   const [draggingId, setDraggingId] = useState(null);
   const [dropTarget, setDropTarget] = useState(null); // "block:Morning" or a place id
 
@@ -94,7 +96,7 @@ export default function DayPlan({
                   className="text-xs text-white/60 whitespace-nowrap"
                   title={blockWeather[block].condition}
                 >
-                  {blockWeather[block].icon} {blockWeather[block].temp}°
+                  {blockWeather[block].icon} {formatTemp(blockWeather[block].temp, unit)}
                   {blockWeather[block].rainChance >= 20 &&
                     ` · ${blockWeather[block].rainChance}% rain`}
                 </span>

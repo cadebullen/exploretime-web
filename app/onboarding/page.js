@@ -96,14 +96,12 @@ export default function OnboardingPage() {
     router.push("/home");
   };
 
-  const handleAuth = (type) => {};
-
   const today = new Date();
   const datesReady = range.from && range.to;
 
   return (
     <div className="min-h-screen bg-black relative">
-      {/*Auth buttons */}
+      {/* Top-right links */}
       <div className="absolute top-6 right-8 lg:right-20 z-20 flex items-center gap-4 text-sm font-medium">
         {hasTrips && (
           <button
@@ -113,12 +111,6 @@ export default function OnboardingPage() {
             ← My trips
           </button>
         )}
-        <button
-          onClick={() => handleAuth("login")}
-          className="bg-white/10 hover:bg-white/20 active:scale-95 text-white border border-white/10 px-6 py-2.5 rounded-full text-sm font-semibold tracking-wide transition-all backdrop-blur-sm"
-        >
-          Login
-        </button>
       </div>
 
       <div className="min-h-screen bg-black flex">

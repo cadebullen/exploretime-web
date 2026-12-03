@@ -5,7 +5,8 @@ import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import DayActivities from "@/components/DayActivities";
-import { getDaysArray } from "@/lib/utils";
+import { getDaysArray, dayKey } from "@/lib/utils";
+import { formatTemp, useTempUnit } from "@/lib/units";
 import {
   findTripBySlug,
   setActiveTrip,
@@ -20,13 +21,6 @@ import {
   saveDayMeta,
 } from "@/lib/storage";
 
-function dayKey(date) {
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
-}
-
 export default function DayDetailsPage() {
   const params = useParams();
   const router = useRouter();
@@ -36,6 +30,7 @@ export default function DayDetailsPage() {
   const [saved, setSaved] = useState([]); // places added to this day
   const [start, setStart] = useState(null); // starting point for this day
   const [dayStartMin, setDayStartMin] = useState(9 * 60);
+  const [unit] = useTempUnit();
   const [travel, setTravel] = useState({ travelMode: "BEST", legModes: {} });
   const [plannedCounts, setPlannedCounts] = useState({}); // day number -> stops
   const [dayWeather, setDayWeather] = useState(undefined); // undefined = loading, null = no forecast
@@ -364,7 +359,7 @@ export default function DayDetailsPage() {
                     <div>
                       <p className="text-sm text-white">
                         <span className="font-semibold">
-                          {dayWeather.max}° / {dayWeather.min}°C
+                          {formatTemp(dayWeather.max, unit)} / {formatTemp(dayWeather.min, unit, true)}
                         </span>{" "}
                         · {dayWeather.condition}
                         {dayWeather.kind === "forecast" &&

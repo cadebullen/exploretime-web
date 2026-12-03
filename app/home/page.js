@@ -7,13 +7,19 @@ import {
   getDaysArray,
   getCityName,
   getCurrencyForCity,
+  dayKey,
 } from "@/lib/utils";
+import { countryFor, currencyName, CURRENCY_CODES } from "@/lib/countries";
+import { openTimesOfDay } from "@/lib/openingHours";
+import { formatTemp, useTempUnit } from "@/lib/units";
 import {
   getActiveTrip,
   getTrips,
   setActiveTrip,
   deleteTrip,
   dayPath,
+  getDayActivities,
+  getDayStart,
 } from "@/lib/storage";
 import Navbar from "@/components/Navbar";
 import TripCard from "@/components/TripCard";
@@ -36,8 +42,10 @@ export default function HomePage() {
   const [toSearch, setToSearch] = useState("");
   const [showFromDrop, setShowFromDrop] = useState(false);
   const [showToDrop, setShowToDrop] = useState(false);
-  const [weather, setWeather] = useState(null);
-  const [forecast, setForecast] = useState([]);
+  const [weather, setWeather] = useState(null); // weather right now
+  const [tripWeather, setTripWeather] = useState(undefined); // { timezone, days } | null
+  const [plans, setPlans] = useState([]); // planned places per day
+  const [unit] = useTempUnit();
   const [weatherLoading, setWeatherLoading] = useState(false);
   const [showEdit, setShowEdit] = useState(false);
   // Incremented on every trip switch so late responses for an old trip are ignored.
@@ -48,13 +56,31 @@ export default function HomePage() {
     const id = ++loadId.current;
     const current = () => id === loadId.current;
     setTrip(t);
-    setDays(getDaysArray(t.startDate, t.endDate));
+    const tripDays = getDaysArray(t.startDate, t.endDate);
+    setDays(tripDays);
+    setPlans(
+      tripDays.map((d) =>
+        getDayActivities(t, dayKey(d.date)).filter((p) => p && typeof p === "object"),
+      ),
+    );
+
+    // Weather for each day of the trip, and the destination's time zone.
+    setTripWeather(undefined);
+    const twParams = new URLSearchParams({
+      start: dayKey(tripDays[0].date),
+      end: dayKey(tripDays[tripDays.length - 1].date),
+    });
+    if (t.placeId) twParams.set("placeId", t.placeId);
+    fetch(`/api/trip-weather?${twParams}`)
+      .then((r) => r.json())
+      .then((d) => current() && setTripWeather(d.error ? null : d))
+      .catch(() => current() && setTripWeather(null));
 
     const dest = getCurrencyForCity(t.destination);
     setToCur(dest);
-    setToSearch(dest);
+    setToSearch(dest ?? "");
     setCurrency(null);
-    if (from !== dest) {
+    if (dest && from !== dest) {
       setCurLoading(true);
       fetch(`/api/currency?from=${from}&to=${dest}`)
         .then((r) => r.json())
@@ -65,21 +91,14 @@ export default function HomePage() {
         .finally(() => current() && setCurLoading(false));
     }
 
-    const weatherParams = new URLSearchParams({
-      city: getCityName(t.destination),
-      forecast: "true",
-      days: "3",
-    });
+    const weatherParams = new URLSearchParams({ city: getCityName(t.destination) });
     if (t.placeId) weatherParams.set("placeId", t.placeId);
     setWeather(null);
-    setForecast([]);
     setWeatherLoading(true);
     fetch(`/api/weather?${weatherParams}`)
       .then((r) => r.json())
       .then((d) => {
-        if (!current() || !d.current) return;
-        setWeather(d.current);
-        setForecast(d.forecast ?? []);
+        if (current() && d.temp !== undefined) setWeather(d);
       })
       .catch(() => {})
       .finally(() => current() && setWeatherLoading(false));
@@ -117,39 +136,33 @@ export default function HomePage() {
   if (!trip) return null;
 
   const cityName = getCityName(trip.destination);
+  const country = countryFor(trip.destination);
 
-  const CURRENCIES = {
-    USD: "US Dollar",
-    EUR: "Euro",
-    GBP: "British Pound",
-    JPY: "Japanese Yen",
-    CAD: "Canadian Dollar",
-    AUD: "Australian Dollar",
-    CHF: "Swiss Franc",
-    CNY: "Chinese Yuan",
-    HKD: "Hong Kong Dollar",
-    SGD: "Singapore Dollar",
-    INR: "Indian Rupee",
-    MXN: "Mexican Peso",
-    BRL: "Brazilian Real",
-    KRW: "South Korean Won",
-    NOK: "Norwegian Krone",
-    SEK: "Swedish Krona",
-    DKK: "Danish Krone",
-    NZD: "New Zealand Dollar",
-    ZAR: "South African Rand",
-    AED: "UAE Dirham",
-    THB: "Thai Baht",
-    TRY: "Turkish Lira",
-    PLN: "Polish Zloty",
-    CZK: "Czech Koruna",
-    HUF: "Hungarian Forint",
-    ILS: "Israeli Shekel",
-    IDR: "Indonesian Rupiah",
-    MYR: "Malaysian Ringgit",
-    PHP: "Philippine Peso",
-    TWD: "Taiwan Dollar",
-  };
+  // Local time at the destination and the difference from here.
+  const localTime = (() => {
+    const tz = tripWeather?.timezone;
+    if (!tz) return null;
+    try {
+      const now = new Date();
+      const fmt = (opts) => now.toLocaleString("en-US", { timeZone: tz, ...opts });
+      const there = new Date(fmt({}));
+      const here = new Date(now.toLocaleString("en-US"));
+      const hours = Math.round(((there - here) / 3600000) * 2) / 2;
+      return {
+        now: fmt({ hour: "numeric", minute: "2-digit" }),
+        diff:
+          hours === 0
+            ? "Same time as you"
+            : `${Math.abs(hours)} hour${Math.abs(hours) === 1 ? "" : "s"} ${hours > 0 ? "ahead of" : "behind"} you`,
+      };
+    } catch {
+      return null;
+    }
+  })();
+
+  const CURRENCIES = Object.fromEntries(
+    CURRENCY_CODES.map((code) => [code, currencyName(code)]),
+  );
 
   const filterCurrencies = (q) => {
     const lower = q.toLowerCase();
@@ -181,9 +194,9 @@ export default function HomePage() {
         <Navbar />
 
         <main className="max-w-[1600px] mx-auto px-6 lg:px-10 2xl:px-16 py-10">
-          <div className="flex gap-8 items-start">
+          <div className="flex flex-col lg:flex-row gap-8 items-start">
             {/* ── Main content ── */}
-            <div className="flex-1 min-w-0 space-y-8">
+            <div className="flex-1 min-w-0 w-full space-y-8">
               <TripsRow
                 trips={trips}
                 activeId={trip.id}
@@ -196,6 +209,14 @@ export default function HomePage() {
                 key={trip.id}
                 trip={trip}
                 dayCount={days.length}
+                summary={{
+                  stops: plans.reduce((n, p) => n + p.length, 0),
+                  emptyDays: plans.filter((p) => p.length === 0).length,
+                  stayingAt:
+                    days
+                      .map((d) => getDayStart(trip, dayKey(d.date))?.name)
+                      .find(Boolean) ?? null,
+                }}
                 onEdit={() => setShowEdit(true)}
                 onDelete={handleDeleteTrip}
               />
@@ -207,11 +228,18 @@ export default function HomePage() {
                     Itinerary — {days.length} day{days.length !== 1 ? "s" : ""}
                   </h2>
                 </div>
-                <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-7 gap-2">
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-3">
                   {days.map((day, i) => (
                     <DayCard
                       key={i}
                       day={day}
+                      plan={plans[i] ?? []}
+                      weather={tripWeather?.days?.[i] ?? null}
+                      closedCount={
+                        (plans[i] ?? []).filter(
+                          (p) => openTimesOfDay(p.hours, day.date)?.length === 0,
+                        ).length
+                      }
                       onClick={() => router.push(dayPath(trip, i + 1))}
                     />
                   ))}
@@ -220,8 +248,8 @@ export default function HomePage() {
             </div>
 
             {/* ── Right sidebar ── */}
-            <aside className="w-72 shrink-0 sticky top-24 space-y-3">
-              <InfoCard title="💱 Currency">
+            <aside className="w-full lg:w-80 shrink-0 space-y-3">
+              <InfoCard title="Currency">
                 {/* From / To currency search */}
                 <div className="flex items-center gap-2 mb-3">
                   {/* From */}
@@ -332,7 +360,17 @@ export default function HomePage() {
                 />
 
                 {/* Result */}
-                {curLoading ? (
+                {toCur && fromCur === toCur ? (
+                  <p className="text-sm text-white/60">
+                    {country?.currency === toCur
+                      ? `The local currency is the ${currencyName(toCur)}, the same as yours.`
+                      : "Pick two different currencies to convert."}
+                  </p>
+                ) : !toCur ? (
+                  <p className="text-sm text-white/60">
+                    Pick the local currency to convert to.
+                  </p>
+                ) : curLoading ? (
                   <div className="flex items-center gap-2 text-white/30 text-sm">
                     <div className="w-3 h-3 border-2 border-white/20 border-t-white/60 rounded-full animate-spin" />
                     Fetching rate…
@@ -355,57 +393,58 @@ export default function HomePage() {
                 ) : null}
               </InfoCard>
 
-              <InfoCard title={`🌤 Weather · ${cityName}`}>
-                {weatherLoading ? (
+              <InfoCard title={`Weather · ${cityName}`}>
+                {weather && (
+                  <p className="text-xs text-white/50 mb-3">
+                    Right now: {weather.icon} {formatTemp(weather.temp, unit, true)},{" "}
+                    <span className="lowercase">{weather.condition}</span>
+                  </p>
+                )}
+                {tripWeather === undefined ? (
                   <div className="flex items-center gap-2 text-white/30 text-sm">
                     <div className="w-3 h-3 border-2 border-white/20 border-t-white/60 rounded-full animate-spin" />
-                    Loading weather…
+                    Loading your trip&apos;s weather…
                   </div>
-                ) : weather ? (
+                ) : tripWeather ? (
                   <>
-                    <div className="flex items-center gap-3">
-                      <span className="text-4xl">{weather.icon}</span>
-                      <div>
-                        <span className="text-2xl font-bold">
-                          {weather.temp}°C
-                        </span>
-                        <p className="text-xs text-white/40 mt-0.5 capitalize">
-                          {weather.condition}
-                        </p>
-                      </div>
-                    </div>
-                    <div className="flex gap-4 mt-3 text-xs text-white/40">
-                      <span>Feels {weather.feels_like}°C</span>
-                      <span>💧 {weather.humidity}%</span>
-                      <span>💨 {weather.wind} km/h</span>
-                    </div>
-                    {forecast.length > 0 && (
-                      <div className="grid grid-cols-3 gap-2 mt-4 pt-3 border-t border-white/10">
-                        {forecast.map((f, i) => (
-                          <div
-                            key={f.date}
-                            className="text-center"
-                            title={f.condition}
-                          >
-                            <p className="text-[11px] font-semibold text-white/50">
-                              {i === 0
-                                ? "Today"
-                                : new Date(`${f.date}T12:00:00`).toLocaleDateString(
-                                    "en-US",
-                                    { weekday: "short" },
-                                  )}
-                            </p>
-                            <p className="text-xl my-1">{f.icon}</p>
-                            <p className="text-xs">
-                              <span className="font-semibold">{f.maxTemp}°</span>{" "}
-                              <span className="text-white/40">{f.minTemp}°</span>
-                            </p>
-                            <p className="text-[10px] text-white/35 mt-0.5">
-                              🌧 {f.rain}%
-                            </p>
-                          </div>
-                        ))}
-                      </div>
+                    <ul className="max-h-80 overflow-y-auto -mx-1 px-1 divide-y divide-white/5">
+                      {tripWeather.days.map((w, i) => (
+                        <li key={w.date} className="flex items-center gap-2 py-1.5 text-xs">
+                          <span className="w-16 shrink-0 text-white/50">
+                            {days[i]?.date.toLocaleDateString("en-US", {
+                              weekday: "short",
+                              day: "numeric",
+                            })}
+                          </span>
+                          {w.kind === "none" ? (
+                            <span className="text-white/30">No data</span>
+                          ) : (
+                            <>
+                              <span className="text-base leading-none" title={w.condition}>
+                                {w.icon}
+                              </span>
+                              <span className={w.kind === "typical" ? "text-white/60" : "text-white"}>
+                                <span className="font-semibold">{formatTemp(w.max, unit)}</span>{" "}
+                                <span className="text-white/40">{formatTemp(w.min, unit)}</span>
+                              </span>
+                              <span className="ml-auto text-white/40 truncate">
+                                {w.kind === "forecast"
+                                  ? w.rainChance !== null && `${w.rainChance}% rain`
+                                  : w.rainyYears > 0
+                                    ? `rain ${w.rainyYears}/${w.years} yrs`
+                                    : "typical"}
+                              </span>
+                            </>
+                          )}
+                        </li>
+                      ))}
+                    </ul>
+                    {tripWeather.days.some((w) => w.kind === "typical") && (
+                      <p className="mt-3 text-[11px] leading-relaxed text-white/35">
+                        &quot;Typical&quot; days are averages from the same dates in
+                        the last 3 years. The forecast replaces them about two
+                        weeks before.
+                      </p>
                     )}
                   </>
                 ) : (
@@ -413,12 +452,35 @@ export default function HomePage() {
                 )}
               </InfoCard>
 
-              <InfoCard title={`General Knowledge · ${cityName}`}>
-                <div className="space-y-3"></div>
-              </InfoCard>
-
-              <InfoCard title={`📰 News · ${cityName}`}>
-                <div className="space-y-3"></div>
+              <InfoCard title={`Good to know · ${country?.name ?? cityName}`}>
+                <dl className="space-y-2.5 text-xs">
+                  {localTime && (
+                    <Fact label="Time">
+                      {localTime.now} there
+                      {localTime.diff && (
+                        <span className="block text-white/45">{localTime.diff}</span>
+                      )}
+                    </Fact>
+                  )}
+                  {country ? (
+                    <>
+                      <Fact label="Currency">
+                        {currencyName(country.currency)} ({country.currency})
+                      </Fact>
+                      <Fact label="Language">{country.languages}</Fact>
+                      <Fact label="Plugs">
+                        Type {country.plugs} · {country.voltage}
+                      </Fact>
+                      <Fact label="Tipping">{country.tipping}</Fact>
+                      <Fact label="Emergency">{country.emergency}</Fact>
+                      <Fact label="Driving">On the {country.drives}</Fact>
+                    </>
+                  ) : (
+                    <p className="text-white/40">
+                      No details for this country yet.
+                    </p>
+                  )}
+                </dl>
               </InfoCard>
             </aside>
           </div>
@@ -437,5 +499,14 @@ export default function HomePage() {
         />
       )}
     </>
+  );
+}
+
+function Fact({ label, children }) {
+  return (
+    <div className="grid grid-cols-[5.5rem_1fr] gap-2">
+      <dt className="text-white/40">{label}</dt>
+      <dd className="text-white/80">{children}</dd>
+    </div>
   );
 }

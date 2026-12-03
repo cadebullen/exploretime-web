@@ -2,27 +2,13 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { clearTrips, isLoggedIn } from "@/lib/storage";
+import TempToggle from "@/components/TempToggle";
 
 export default function Navbar() {
   const router = useRouter();
-  const loggedIn = isLoggedIn();
 
   const handleNewTrip = () => {
     router.push("/onboarding");
-  };
-
-  const handleLoginClick = () => {
-    router.push("/login");
-  };
-
-  const handleLogoutClick = () => {
-    clearTrips();
-    router.push("/");
-  };
-
-  const handleProfileClick = () => {
-    router.push("/profile");
   };
 
   return (
@@ -42,7 +28,7 @@ export default function Navbar() {
             Home
           </Link>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-3">
           <button
             onClick={handleNewTrip}
             className="flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded-lg border border-white/20 text-white/80 hover:text-white hover:bg-white/10 transition-all"
@@ -51,31 +37,7 @@ export default function Navbar() {
             New Trip
           </button>
 
-          {!loggedIn && (
-            <button
-              onClick={handleLoginClick}
-              className="flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded-lg border border-white/20 text-white/80 hover:text-white hover:bg-white/10 transition-all"
-            >
-              Login
-            </button>
-          )}
-
-          {loggedIn && (
-            <>
-              <button
-                onClick={handleProfileClick}
-                className="text-sm font-medium text-white/80 hover:text-white transition-colors px-4 py-2 rounded-lg border border-white/20 hover:bg-white/10"
-              >
-                Profile
-              </button>
-              <button
-                onClick={handleLogoutClick}
-                className="flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded-lg border border-white/20 text-white/80 hover:text-white hover:bg-white/10 transition-all"
-              >
-                Logout
-              </button>
-            </>
-          )}
+          <TempToggle />
         </div>
       </div>
     </nav>
