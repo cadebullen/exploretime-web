@@ -4,6 +4,12 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
+import GoodToKnow from "@/components/GoodToKnow";
+import CurrencyCard from "@/components/CurrencyCard";
+import WeatherIcon from "@/components/WeatherIcon";
+import EditTripModal from "@/components/EditTripModal";
+import { countryFor } from "@/lib/countries";
 import DayActivities from "@/components/DayActivities";
 import { getDaysArray, dayKey } from "@/lib/utils";
 import { formatTemp, useTempUnit } from "@/lib/units";
@@ -31,6 +37,7 @@ export default function DayDetailsPage() {
   const [start, setStart] = useState(null); // starting point for this day
   const [dayStartMin, setDayStartMin] = useState(9 * 60);
   const [unit] = useTempUnit();
+  const [editing, setEditing] = useState(false);
   const [travel, setTravel] = useState({ travelMode: "BEST", legModes: {} });
   const [plannedCounts, setPlannedCounts] = useState({}); // day number -> stops
   const [dayWeather, setDayWeather] = useState(undefined); // undefined = loading, null = no forecast
@@ -329,65 +336,59 @@ export default function DayDetailsPage() {
 
   if (!trip || !selectedDay) return null;
 
+  const city = trip.destination.split(",")[0];
+  const country = countryFor(trip.destination);
+  const where = country?.name ?? trip.destination.split(",").pop().trim();
+  const NUMBERS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
+  const dayCountWord = NUMBERS[days.length] ?? String(days.length);
+  const first = days[0].date;
+  const last = days[days.length - 1].date;
+  const dateSentence =
+    first.getMonth() === last.getMonth() && first.getFullYear() === last.getFullYear()
+      ? `${first.toLocaleDateString("en-US", { month: "long" })} ${first.getDate()} to ${last.getDate()}, ${last.getFullYear()}`
+      : `${first.toLocaleDateString("en-US", { month: "long", day: "numeric" })} to ${last.toLocaleDateString("en-US", { month: "long", day: "numeric", year: "numeric" })}`;
+  const weekday = selectedDay.date.toLocaleDateString("en-US", { weekday: "long" });
+  const tileTone = (condition = "") =>
+    /rain|drizzle|shower|storm|thunder|snow/i.test(condition)
+      ? "bg-lagoon-tint"
+      : /clear|sun/i.test(condition)
+        ? "bg-marigold-tint"
+        : "bg-paper";
+
   return (
-    <div className="min-h-screen bg-black text-white">
+    <div className="flex min-h-screen flex-col bg-paper font-sans text-ink">
       <div className="print:hidden">
         <Navbar />
       </div>
 
-      <main className="max-w-[1600px] mx-auto px-6 lg:px-10 2xl:px-16 py-10 space-y-8">
-        <div className="space-y-5">
-          <div className="flex flex-wrap items-end justify-between gap-4">
+      {/* Trip band */}
+      <div className="bg-lagoon text-[#F1F4F2]">
+        <div className="mx-auto max-w-[1280px] px-8 pt-9">
+          <Link href="/home" className="font-semibold text-on-lagoon-muted no-underline hover:text-[#F1F4F2] print:hidden">
+            Back to all trips
+          </Link>
+          <div className="mt-2 flex flex-wrap items-end justify-between gap-5">
             <div>
-              <p className="text-sm text-white/50">{trip.destination}</p>
-              <h1 className="text-3xl font-bold mt-1">
-                {selectedDay.label}
-                <span className="ml-3 text-xl font-semibold text-white/60">
-                  {selectedDay.date.toLocaleDateString("en-US", {
-                    weekday: "long",
-                    month: "long",
-                    day: "numeric",
-                  })}
-                </span>
+              <h1 className="font-display font-black uppercase text-[clamp(72px,11vw,140px)] leading-[0.8]">
+                {city}
               </h1>
-              <div className="mt-3 min-h-12">
-                {dayWeather === undefined ? (
-                  <p className="text-sm text-white/35">Loading weather…</p>
-                ) : dayWeather ? (
-                  <div className="inline-flex items-center gap-3 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2">
-                    <span className="text-3xl leading-none">{dayWeather.icon}</span>
-                    <div>
-                      <p className="text-sm text-white">
-                        <span className="font-semibold">
-                          {formatTemp(dayWeather.max, unit)} / {formatTemp(dayWeather.min, unit, true)}
-                        </span>{" "}
-                        · {dayWeather.condition}
-                        {dayWeather.kind === "forecast" &&
-                          dayWeather.rainChance !== null &&
-                          ` · ${dayWeather.rainChance}% chance of rain`}
-                      </p>
-                      <p className="text-xs text-white/45">
-                        {dayWeather.kind === "forecast"
-                          ? "Forecast"
-                          : `Typical for ${selectedDay.date.toLocaleDateString("en-US", { month: "long", day: "numeric" })}, from the last ${dayWeather.years} years. Rained on ${dayWeather.rainyYears} of them. The forecast appears about two weeks before.`}
-                      </p>
-                    </div>
-                  </div>
-                ) : (
-                  <p className="text-sm text-white/35">Weather unavailable for this day.</p>
-                )}
-              </div>
+              <p className="mt-3.5 text-lg">
+                {dateSentence}. {dayCountWord.charAt(0).toUpperCase() + dayCountWord.slice(1)} day{days.length === 1 ? "" : "s"} in {where}.
+              </p>
             </div>
-            <button
-              onClick={() => router.push("/home")}
-              className="px-4 py-2 rounded-lg border border-white/20 text-sm text-white/80 hover:text-white hover:bg-white/10 transition-colors print:hidden"
-            >
-              Back to itinerary
-            </button>
+            <div className="flex flex-wrap gap-2.5 print:hidden">
+              <button
+                type="button"
+                onClick={() => setEditing(true)}
+                className="rounded-full bg-[#F1F4F2] px-[22px] py-[13px] font-bold text-lagoon"
+              >
+                Edit trip
+              </button>
+            </div>
           </div>
 
           {/* Day tabs */}
-          <nav aria-label="Days of this trip" className="flex gap-2 overflow-x-auto pb-1 print:hidden">
+          <nav aria-label="Days of this trip" className="mt-8 flex gap-1 overflow-x-auto print:hidden">
             {days.map((d, i) => {
               const n = i + 1;
               const active = n === dayNumber;
@@ -397,26 +398,87 @@ export default function DayDetailsPage() {
                   key={n}
                   href={dayPath(trip, n)}
                   aria-current={active ? "page" : undefined}
-                  className={`shrink-0 rounded-xl border px-3 py-2 text-left transition-colors ${
-                    active
-                      ? "border-[#FF9F43] bg-[#FF9F43]/15"
-                      : "border-white/10 hover:border-white/30 hover:bg-white/5"
+                  className={`shrink-0 rounded-t-md px-5 py-3.5 text-left no-underline ${
+                    active ? "bg-paper text-ink-muted" : "text-on-lagoon-muted hover:bg-white/10"
                   }`}
                 >
-                  <span className="block text-xs text-white/50">
-                    {d.date.toLocaleDateString("en-US", { weekday: "short" })}{" "}
-                    {d.date.getDate()}
-                  </span>
-                  <span className="block text-sm font-semibold text-white">
+                  <strong className={`block text-base ${active ? "text-ink" : "text-[#F1F4F2]"}`}>
                     Day {n}
-                  </span>
-                  <span className="block text-[11px] text-white/40">
-                    {count ? `${count} stop${count === 1 ? "" : "s"}` : "Nothing yet"}
+                  </strong>
+                  {d.date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}
+                  <span className="block text-[13px]">
+                    {count ? `${count} stop${count === 1 ? "" : "s"}` : "Nothing planned yet"}
                   </span>
                 </Link>
               );
             })}
           </nav>
+        </div>
+      </div>
+
+      <main className="mx-auto w-full max-w-[1280px] space-y-10 px-8 pb-20 pt-10">
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h2 className="font-display text-[40px] font-extrabold leading-tight">
+            {selectedDay.label}, {weekday}
+          </h2>
+        </div>
+
+        {/* At a glance */}
+        <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-5 print:hidden">
+          <GoodToKnow destination={trip.destination} timezone={dayWeather?.timezone} variant="ink" />
+
+          <div className="rounded-md border border-line bg-surface p-[22px]">
+            <h2 className="mb-3.5 text-lg font-bold">
+              Weather in {city} on {weekday}{" "}
+              <span className="text-sm font-normal text-ink-muted">°{unit}</span>
+            </h2>
+            {dayWeather === undefined ? (
+              <p className="text-ink-muted">Loading the weather…</p>
+            ) : dayWeather?.blocks ? (
+              <div className="grid grid-cols-3 gap-2.5 text-center">
+                {["Morning", "Afternoon", "Evening"].map((b) => {
+                  const w = dayWeather.blocks[b];
+                  return (
+                    <div key={b} className={`rounded-sm px-1.5 py-3 ${tileTone(w?.condition)}`}>
+                      <p className="text-sm text-ink-muted">{b}</p>
+                      <div className="mt-1 flex justify-center">
+                        <WeatherIcon condition={w?.condition} size={24} />
+                      </div>
+                      <p className="font-display text-[34px] font-extrabold leading-tight">
+                        {formatTemp(w?.temp, unit)}
+                      </p>
+                      <p className="text-[13px]">{w?.condition}</p>
+                      {w?.rainChance >= 20 && (
+                        <p className="text-[13px] text-ink-muted">{w.rainChance}% rain</p>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            ) : dayWeather ? (
+              <div className={`flex items-center gap-4 rounded-sm px-4 py-3 ${tileTone(dayWeather.condition)}`}>
+                <WeatherIcon condition={dayWeather.condition} size={36} />
+                <div>
+                  <p className="font-display text-[34px] font-extrabold leading-tight">
+                    {formatTemp(dayWeather.max, unit)}{" "}
+                    <span className="text-2xl text-ink-muted">{formatTemp(dayWeather.min, unit)}</span>
+                  </p>
+                  <p className="text-[13px]">{dayWeather.condition}</p>
+                </div>
+              </div>
+            ) : (
+              <p className="text-ink-muted">The weather isn&apos;t available right now.</p>
+            )}
+            {dayWeather?.kind === "typical" && (
+              <p className="mt-3 text-sm text-ink-muted">
+                Typical for {selectedDay.date.toLocaleDateString("en-US", { month: "long", day: "numeric" })}, from the
+                last {dayWeather.years} years. It rained on {dayWeather.rainyYears} of
+                them. The forecast appears about two weeks before.
+              </p>
+            )}
+          </div>
+
+          <CurrencyCard destination={trip.destination} />
         </div>
 
         <DayActivities
@@ -442,7 +504,7 @@ export default function DayDetailsPage() {
             onTravelChange: changeTravel,
             tripDays: days.map((d, i) => ({
               n: i + 1,
-              label: `Day ${i + 1} · ${d.date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}`,
+              label: `Day ${i + 1}, ${d.date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })}`,
             })),
             dayNumber,
             onMoveToDay: moveToDay,
@@ -452,6 +514,21 @@ export default function DayDetailsPage() {
           onSaveProfile={handleSaveProfile}
         />
       </main>
+
+      <Footer />
+
+      {editing && (
+        <EditTripModal
+          trip={trip}
+          onClose={() => setEditing(false)}
+          onSave={(updated) => {
+            setEditing(false);
+            // Dates or the city may have changed, so reload at the new address.
+            const total = getDaysArray(updated.startDate, updated.endDate).length;
+            window.location.assign(dayPath(updated, Math.min(dayNumber, total)));
+          }}
+        />
+      )}
     </div>
   );
 }

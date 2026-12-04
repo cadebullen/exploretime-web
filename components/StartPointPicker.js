@@ -38,19 +38,19 @@ export default function StartPointPicker({ tripPlaceId, onPick, onCancel }) {
       error={error}
     >
       <div className="flex items-center justify-between gap-3">
-        <label className="flex items-center gap-2 text-xs text-white/60">
+        <label className="flex items-center gap-2 text-sm">
           <input
             type="checkbox"
             checked={applyToAll}
             onChange={(e) => setApplyToAll(e.target.checked)}
-            className="accent-[#FF9F43]"
+            className="h-4 w-4 accent-[var(--lagoon)]"
           />
           Also use for days that don&apos;t have a starting point
         </label>
         <button
           type="button"
           onClick={onCancel}
-          className="text-xs text-white/50 hover:text-white"
+          className="text-sm font-semibold text-link underline"
         >
           Cancel
         </button>

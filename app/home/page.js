@@ -3,14 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import {
-  getDaysArray,
-  getCityName,
-  getCurrencyForCity,
-  getDaysUntil,
-  dayKey,
-} from "@/lib/utils";
-import { countryFor, currencyName, CURRENCY_CODES } from "@/lib/countries";
+import { getDaysArray, getCityName, getDaysUntil, dayKey } from "@/lib/utils";
+import { countryFor } from "@/lib/countries";
 import { openTimesOfDay } from "@/lib/openingHours";
 import { formatTemp, useTempUnit } from "@/lib/units";
 import {
@@ -28,6 +22,8 @@ import DayCard from "@/components/DayCard";
 import EditTripModal from "@/components/EditTripModal";
 import HomeTripCard from "@/components/HomeTripCard";
 import WeatherIcon from "@/components/WeatherIcon";
+import GoodToKnow from "@/components/GoodToKnow";
+import CurrencyCard from "@/components/CurrencyCard";
 
 const isPast = (t) => getDaysUntil(t.endDate) < 0;
 
@@ -47,11 +43,7 @@ export default function HomePage() {
   const [trips, setTrips] = useState([]);
   const [trip, setTrip] = useState(null);
   const [days, setDays] = useState([]);
-  const [currency, setCurrency] = useState(null); // { from, to, rate }
-  const [fromCur, setFromCur] = useState("USD");
-  const [toCur, setToCur] = useState(null);
-  const [amount, setAmount] = useState("1");
-  const [curLoading, setCurLoading] = useState(false);
+  const [currency, setCurrency] = useState(null); // { from, to, rate } from the converter
   const [weather, setWeather] = useState(null); // weather right now
   const [tripWeather, setTripWeather] = useState(undefined); // { timezone, days } | null
   const [cardWeather, setCardWeather] = useState({}); // trip id -> first day's weather
@@ -65,7 +57,7 @@ export default function HomePage() {
   const loadId = useRef(0);
 
   // Loads the details, currency and weather for the given trip.
-  const showTrip = (t, from = fromCur) => {
+  const showTrip = (t) => {
     const id = ++loadId.current;
     const current = () => id === loadId.current;
     setTrip(t);
@@ -90,10 +82,7 @@ export default function HomePage() {
       .then((d) => current() && setTripWeather(d.error ? null : d))
       .catch(() => current() && setTripWeather(null));
 
-    const dest = getCurrencyForCity(t.destination);
-    setToCur(dest);
     setCurrency(null);
-    if (dest && from !== dest) fetchRate(from, dest, current);
 
     const weatherParams = new URLSearchParams({ city: getCityName(t.destination) });
     if (t.placeId) weatherParams.set("placeId", t.placeId);
@@ -104,21 +93,6 @@ export default function HomePage() {
         if (current() && d.temp !== undefined) setWeather(d);
       })
       .catch(() => {});
-  };
-
-  const fetchRate = (f, t, current = () => true) => {
-    if (!f || !t || f === t) {
-      setCurrency(null);
-      return;
-    }
-    setCurLoading(true);
-    fetch(`/api/currency?from=${f}&to=${t}`)
-      .then((r) => r.json())
-      .then((d) => {
-        if (current() && d.rate) setCurrency(d);
-      })
-      .catch(() => {})
-      .finally(() => current() && setCurLoading(false));
   };
 
   // Weather on each trip card: the first day of the trip.
@@ -147,7 +121,7 @@ export default function HomePage() {
     }
     const all = sortTrips(getTrips());
     setTrips(all);
-    showTrip(t, "USD");
+    showTrip(t);
     loadCardWeather(all);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router]);
@@ -180,7 +154,6 @@ export default function HomePage() {
   if (!trip) return null;
 
   const cityName = getCityName(trip.destination);
-  const country = countryFor(trip.destination);
   const upcoming = trips.filter((t) => !isPast(t));
   const tripPast = isPast(trip);
   const tripNow = !tripPast && getDaysUntil(trip.startDate) <= 0;
@@ -189,30 +162,6 @@ export default function HomePage() {
   const stayingAt =
     days.map((d) => getDayStart(trip, dayKey(d.date))?.name).find(Boolean) ?? null;
 
-  // Local time at the destination and the difference from here.
-  const localTime = (() => {
-    const tz = tripWeather?.timezone;
-    if (!tz) return null;
-    try {
-      const now = new Date();
-      const fmt = (opts) => now.toLocaleString("en-US", { timeZone: tz, ...opts });
-      const there = new Date(fmt({}));
-      const here = new Date(now.toLocaleString("en-US"));
-      const hours = Math.round(((there - here) / 3600000) * 2) / 2;
-      return {
-        now: fmt({ hour: "numeric", minute: "2-digit" }),
-        diff:
-          hours === 0
-            ? "Same time as you"
-            : `${Math.abs(hours)} hour${Math.abs(hours) === 1 ? "" : "s"} ${hours > 0 ? "ahead of" : "behind"} you`,
-      };
-    } catch {
-      return null;
-    }
-  })();
-
-  const converted =
-    currency && amount ? (parseFloat(amount) * currency.rate).toFixed(2) : null;
   const weatherDays = tripWeather?.days ?? [];
   const shownWeather = showAllWeather ? weatherDays : weatherDays.slice(0, 7);
 
@@ -226,9 +175,6 @@ export default function HomePage() {
     : tripNow
       ? `You're in ${cityName}`
       : `Getting ready for ${cityName}`;
-
-  const selectClass =
-    "rounded-sm border border-field-border bg-surface px-3 py-2.5 text-base text-ink";
 
   return (
     <div className="flex min-h-screen flex-col bg-paper font-sans text-ink">
@@ -310,10 +256,10 @@ export default function HomePage() {
               {sectionTitle}
             </h2>
             <div className="flex flex-wrap items-baseline gap-5">
-              {currency && toCur && fromCur !== toCur && (
+              {currency && (
                 <span className="text-[17px]">
                   <strong>
-                    1 {fromCur} = {currency.rate.toFixed(2)} {toCur}
+                    1 {currency.from} = {currency.rate.toFixed(2)} {currency.to}
                   </strong>{" "}
                   <span className="text-ink-muted">today</span>
                 </span>
@@ -415,113 +361,9 @@ export default function HomePage() {
               )}
             </div>
 
-            {/* Good to know */}
-            <div className="rounded-md border border-line bg-surface p-6">
-              <h3 className="mb-2 text-lg font-bold">
-                Good to know in {country?.name ?? cityName}
-              </h3>
-              <dl>
-                {localTime && (
-                  <Fact label="Time">
-                    {localTime.now} there
-                    <span className="block text-sm text-ink-muted">{localTime.diff}</span>
-                  </Fact>
-                )}
-                {country ? (
-                  <>
-                    <Fact label="Currency">
-                      {currencyName(country.currency)} ({country.currency})
-                    </Fact>
-                    <Fact label="Language">{country.languages}</Fact>
-                    <Fact label="Plugs">
-                      Type {country.plugs}, {country.voltage}
-                    </Fact>
-                    <Fact label="Tipping">{country.tipping}</Fact>
-                    <Fact label="Emergency">{country.emergency}</Fact>
-                    <Fact label="Driving" last>
-                      On the {country.drives}
-                    </Fact>
-                  </>
-                ) : (
-                  <p className="py-2.5 text-ink-muted">No details for this country yet.</p>
-                )}
-              </dl>
-            </div>
+            <GoodToKnow destination={trip.destination} timezone={tripWeather?.timezone} />
 
-            {/* Currency */}
-            <div className="rounded-md border border-line bg-surface p-6">
-              <h3 className="mb-4 text-lg font-bold">Convert money</h3>
-              <div className="flex flex-wrap items-end gap-2.5">
-                <label className="flex flex-col gap-1.5 text-sm font-semibold">
-                  From
-                  <select
-                    value={fromCur}
-                    onChange={(e) => {
-                      setFromCur(e.target.value);
-                      fetchRate(e.target.value, toCur);
-                    }}
-                    className={selectClass}
-                  >
-                    {CURRENCY_CODES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}, {currencyName(c)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="flex flex-col gap-1.5 text-sm font-semibold">
-                  To
-                  <select
-                    value={toCur ?? ""}
-                    onChange={(e) => {
-                      setToCur(e.target.value);
-                      fetchRate(fromCur, e.target.value);
-                    }}
-                    className={selectClass}
-                  >
-                    {!toCur && <option value="">Choose…</option>}
-                    {CURRENCY_CODES.map((c) => (
-                      <option key={c} value={c}>
-                        {c}, {currencyName(c)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <label className="mt-4 flex flex-col gap-1.5 text-sm font-semibold">
-                Amount
-                <input
-                  type="number"
-                  min="0"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                  className={selectClass}
-                />
-              </label>
-              <div className="mt-4">
-                {toCur && fromCur === toCur ? (
-                  <p className="text-ink-muted">
-                    {country?.currency === toCur
-                      ? `The local currency is the ${currencyName(toCur)}, the same as yours.`
-                      : "Pick two different currencies to convert."}
-                  </p>
-                ) : !toCur ? (
-                  <p className="text-ink-muted">Pick the local currency to convert to.</p>
-                ) : curLoading ? (
-                  <p className="text-ink-muted">Getting today&apos;s rate…</p>
-                ) : converted !== null ? (
-                  <p className="rounded-md bg-lagoon-tint px-4 py-3 text-lagoon-deep">
-                    {amount} {fromCur} is{" "}
-                    <strong className="font-display text-3xl font-black">
-                      {converted}
-                    </strong>{" "}
-                    {toCur}
-                  </p>
-                ) : (
-                  <p className="text-ink-muted">The rate isn&apos;t available right now.</p>
-                )}
-              </div>
-            </div>
+            <CurrencyCard key={trip.id} destination={trip.destination} onRate={setCurrency} />
           </div>
         </section>
 
@@ -567,17 +409,6 @@ export default function HomePage() {
           }}
         />
       )}
-    </div>
-  );
-}
-
-function Fact({ label, children, last = false }) {
-  return (
-    <div
-      className={`grid grid-cols-[6rem_1fr] gap-3 py-2.5 ${last ? "" : "border-b border-line-strong"}`}
-    >
-      <dt className="font-semibold">{label}</dt>
-      <dd>{children}</dd>
     </div>
   );
 }

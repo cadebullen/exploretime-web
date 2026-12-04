@@ -56,6 +56,7 @@ async function forecast(lat, lng, date) {
 
   return {
     kind: "forecast",
+    timezone: d.timezone ?? null,
     date,
     ...describeWeatherCode(code),
     max: round(d.daily.temperature_2m_max[0]),
@@ -91,6 +92,7 @@ async function typical(lat, lng, date) {
         const d = await res.json();
         if (!d.daily?.time?.length) return null;
         return {
+          timezone: d.timezone ?? null,
           code: d.daily.weather_code[0],
           max: d.daily.temperature_2m_max[0],
           min: d.daily.temperature_2m_min[0],
@@ -115,6 +117,7 @@ async function typical(lat, lng, date) {
 
   return {
     kind: "typical",
+    timezone: found[0].timezone ?? null,
     date,
     ...look,
     max: round(avg(found.map((r) => r.max))),

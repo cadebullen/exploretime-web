@@ -57,7 +57,7 @@ export default function DayPlan({
   const blocks = BLOCKS;
 
   const iconButton =
-    "w-7 h-7 rounded-md text-white/60 hover:text-white hover:bg-white/10 disabled:opacity-25 disabled:hover:bg-transparent";
+    "flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink disabled:opacity-25 disabled:hover:bg-transparent";
 
   return (
     <div className="grid gap-4 lg:grid-cols-3">
@@ -80,20 +80,20 @@ export default function DayPlan({
             }}
             className={`flex flex-col rounded-2xl border p-3 transition-colors ${
               dropTarget === blockKey
-                ? "border-[#FF9F43]/60 bg-[#FF9F43]/10"
-                : "border-white/10 bg-white/[0.02]"
+                ? "border-lagoon bg-lagoon-tint"
+                : "border-line bg-surface"
             }`}
           >
             <div className="mb-3 px-1 flex items-baseline justify-between gap-2">
-              <h3 className="text-sm font-semibold text-white/80">
+              <h3 className="text-lg font-bold">
                 {block}
-                <span className="ml-2 font-normal text-white/40">
+                <span className="ml-2 text-sm font-normal text-ink-muted">
                   {TIME_RANGE_LABELS[block]}
                 </span>
               </h3>
               {blockWeather?.[block] && (
                 <span
-                  className="text-xs text-white/60 whitespace-nowrap"
+                  className="whitespace-nowrap text-sm text-ink-muted"
                   title={blockWeather[block].condition}
                 >
                   {blockWeather[block].icon} {formatTemp(blockWeather[block].temp, unit)}
@@ -102,9 +102,9 @@ export default function DayPlan({
                 </span>
               )}
             </div>
-            <ul className="space-y-2 flex-1">
+            <ul className="flex-1">
               {items.length === 0 && (
-                <li className="flex min-h-20 items-center justify-center rounded-xl border border-dashed border-white/15 px-3 text-center text-xs text-white/40">
+                <li className="flex min-h-20 items-center justify-center rounded-md border-2 border-dashed border-field-border px-3 text-center text-sm text-ink-muted">
                   {draggingId
                     ? "Drop here"
                     : `Nothing planned for the ${block.toLowerCase()}`}
@@ -131,30 +131,30 @@ export default function DayPlan({
                     e.stopPropagation();
                     handleDrop(block, p.id);
                   }}
-                  className={`rounded-xl border bg-black/40 px-3 py-2.5 transition-colors ${
+                  className={`border-b px-1 py-3 transition-colors last:border-b-0 ${
                     draggingId === p.id
-                      ? "opacity-40 border-white/10"
+                      ? "opacity-40 border-line"
                       : dropTarget === p.id
-                        ? "border-[#FF9F43] shadow-[0_-2px_0_0_#FF9F43]"
+                        ? "border-line shadow-[0_-3px_0_0_var(--marigold)]"
                         : selectedId === p.id
-                          ? "border-white/40"
-                          : "border-white/10"
+                          ? "border-line bg-lagoon-tint"
+                          : "border-line"
                   }`}
                 >
                   {/* Name row */}
                   <div className="flex items-center gap-2">
                     <span
-                      className="cursor-grab active:cursor-grabbing select-none text-white/30 hover:text-white/70"
+                      className="cursor-grab select-none text-ink-muted hover:text-ink active:cursor-grabbing"
                       title="Drag to reorder"
                       aria-hidden="true"
                     >
                       ⋮⋮
                     </span>
                     <span
-                      className={`w-6 h-6 shrink-0 rounded-full flex items-center justify-center text-xs font-bold ${
+                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-sm font-bold ${
                         selectedId === p.id
-                          ? "bg-white text-[#1A1006]"
-                          : "bg-[#FF9F43] text-[#1A1006]"
+                          ? "bg-marigold text-[#132238]"
+                          : "bg-ink-surface text-[#F1F4F2]"
                       }`}
                     >
                       {numberOf(p.id)}
@@ -162,7 +162,7 @@ export default function DayPlan({
                     <button
                       type="button"
                       onClick={() => onSelect(selectedId === p.id ? null : p.id)}
-                      className="flex-1 min-w-0 text-left text-sm font-medium text-white truncate hover:underline underline-offset-2"
+                      className="min-w-0 flex-1 truncate text-left text-base font-bold hover:underline"
                       title={`${p.name} (show on map)`}
                     >
                       {p.name}
@@ -193,7 +193,7 @@ export default function DayPlan({
                       aria-expanded={openDetails === p.id}
                       aria-label={`Details for ${p.name}`}
                       title="Time, note, move to another day"
-                      className={`${iconButton} ${openDetails === p.id || p.note || Number.isFinite(p.fixedTime) ? "text-[#FFC48A]" : ""}`}
+                      className={`${iconButton} ${openDetails === p.id || p.note || Number.isFinite(p.fixedTime) ? "text-marigold-ink" : ""}`}
                     >
                       ⋯
                     </button>
@@ -209,7 +209,7 @@ export default function DayPlan({
                   </div>
 
                   {p.note && openDetails !== p.id && (
-                    <p className="mt-1 pl-[3.25rem] text-xs italic text-white/60 line-clamp-2">
+                    <p className="mt-1 line-clamp-2 pl-[3.25rem] text-sm italic text-ink-muted">
                       {p.note}
                     </p>
                   )}
@@ -227,9 +227,9 @@ export default function DayPlan({
                   )}
 
                   {/* Time, visit length, links */}
-                  <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 pl-[3.25rem] text-xs text-white/55">
+                  <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 pl-[3.25rem] text-sm">
                     {times[p.id] && (
-                      <span className={times[p.id].overruns ? "text-[#FFC48A]" : ""}>
+                      <span className={`font-bold ${times[p.id].overruns ? "text-marigold-ink" : ""}`}>
                         {Number.isFinite(p.fixedTime) ? "📌 " : "~"}
                         {formatClock(times[p.id].arrive)} – {formatClock(times[p.id].leave)}
                       </span>
@@ -238,7 +238,7 @@ export default function DayPlan({
                       value={visitMinutes(p)}
                       onChange={(e) => onDurationChange(p.id, Number(e.target.value))}
                       aria-label={`Time to spend at ${p.name}`}
-                      className="rounded border border-white/10 bg-zinc-900 px-1 py-0.5 text-xs text-white/70 outline-none focus:border-[#FF9F43]"
+                      className="rounded-sm border border-field-border bg-surface px-1.5 py-1 text-sm text-ink"
                     >
                       {[...new Set([...DURATION_OPTIONS, visitMinutes(p)])]
                         .sort((a, b) => a - b)
@@ -253,7 +253,7 @@ export default function DayPlan({
                         href={p.mapsUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-white/60 underline underline-offset-2 hover:text-white"
+                        className="font-semibold text-link underline hover:text-ink"
                       >
                         Map
                       </a>
@@ -263,7 +263,7 @@ export default function DayPlan({
                         href={p.website}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="text-white/60 underline underline-offset-2 hover:text-white"
+                        className="font-semibold text-link underline hover:text-ink"
                       >
                         {p.category === "Food" && p.reservable ? "Book / website" : "Website"}
                       </a>
@@ -271,32 +271,32 @@ export default function DayPlan({
                     {p.category === "Food" && p.phoneIntl && (
                       <a
                         href={`tel:${p.phoneIntl.replace(/\s+/g, "")}`}
-                        className="text-white/60 underline underline-offset-2 hover:text-white"
+                        className="font-semibold text-link underline hover:text-ink"
                       >
                         Call
                       </a>
                     )}
                     {p.category === "Food" && p.reservable && (
-                      <span className="text-white/60">Takes reservations</span>
+                      <span className="rounded-full bg-marigold-tint px-2.5 py-0.5 font-bold text-marigold-ink">Takes reservations</span>
                     )}
                   </div>
 
                   {!issues[p.id] && times[p.id]?.waitedFor > 0 && (
-                    <p className="mt-1 pl-[3.25rem] text-xs text-white/45">
+                    <p className="mt-1 pl-[3.25rem] text-sm text-ink-muted">
                       Opens at {formatClock(times[p.id].arrive)}, so the plan has
                       you arrive then.
                     </p>
                   )}
                   {issues[p.id] && (
-                    <p className="mt-1 pl-[3.25rem] text-xs text-[#FFC48A]">
+                    <p className="mt-1 pl-[3.25rem] text-sm font-semibold text-marigold-ink">
                       {issues[p.id]}
                     </p>
                   )}
                   {legsByFromId[p.id] ? (
-                    <div className="mt-1 pl-[3.25rem] flex items-center gap-2 text-xs">
+                    <div className="mt-1 flex items-center gap-2 pl-[3.25rem] text-sm">
                       <span
                         className={`min-w-0 truncate ${
-                          legsByFromId[p.id].far ? "text-[#FFC48A]" : "text-white/40"
+                          legsByFromId[p.id].far ? "text-marigold-ink" : "text-ink-muted"
                         }`}
                         title={legsByFromId[p.id].label}
                       >
@@ -307,7 +307,7 @@ export default function DayPlan({
                         value={legsByFromId[p.id].chosen ?? ""}
                         onChange={(e) => onLegModeChange(p.id, e.target.value || null)}
                         aria-label={`How to get from ${p.name} to the next stop`}
-                        className="shrink-0 rounded border border-white/10 bg-zinc-900 px-1 py-0.5 text-xs text-white/60 outline-none focus:border-[#FF9F43]"
+                        className="shrink-0 rounded-sm border border-field-border bg-surface px-1.5 py-1 text-sm text-ink"
                       >
                         <option value="">
                           {{ BEST: "Best", WALK: "Walk", TRANSIT: "Transit", DRIVE: "Drive" }[defaultMode]}
@@ -327,7 +327,7 @@ export default function DayPlan({
                       </select>
                     </div>
                   ) : (
-                    <p className="mt-1 pl-[3.25rem] text-xs truncate text-white/40">
+                    <p className="mt-1 truncate pl-[3.25rem] text-sm text-ink-muted">
                       {p.address}
                     </p>
                   )}
@@ -349,15 +349,15 @@ function StopDetails({ place, onUpdate, tripDays, onMoveToDay }) {
   const timeOptions = Array.from({ length: (26 * 60 - 5 * 60) / 15 }, (_, i) => 5 * 60 + i * 15);
 
   return (
-    <div className="mt-2 ml-[3.25rem] space-y-3 rounded-lg border border-white/10 bg-white/[0.03] p-3 text-xs">
-      <label className="flex items-center gap-2 text-white/60">
+    <div className="ml-[3.25rem] mt-2 space-y-3 rounded-md border border-line bg-paper p-3 text-sm">
+      <label className="flex flex-wrap items-center gap-2 font-semibold">
         Time
         <select
           value={Number.isFinite(place.fixedTime) ? place.fixedTime : ""}
           onChange={(e) =>
             onUpdate({ fixedTime: e.target.value === "" ? null : Number(e.target.value) })
           }
-          className="rounded border border-white/10 bg-zinc-900 px-1 py-0.5 text-xs text-white outline-none focus:border-[#FF9F43]"
+          className="rounded-sm border border-field-border bg-surface px-1.5 py-1 text-sm text-ink font-normal"
         >
           <option value="">Flexible</option>
           {timeOptions.map((m) => (
@@ -366,10 +366,10 @@ function StopDetails({ place, onUpdate, tripDays, onMoveToDay }) {
             </option>
           ))}
         </select>
-        <span className="text-white/35">for bookings, tours, reservations</span>
+        <span className="font-normal text-ink-muted">for bookings, tours, reservations</span>
       </label>
 
-      <label className="block text-white/60">
+      <label className="block font-semibold">
         Note
         <textarea
           value={note}
@@ -378,17 +378,17 @@ function StopDetails({ place, onUpdate, tripDays, onMoveToDay }) {
           rows={2}
           maxLength={500}
           placeholder="Confirmation number, what to order, who you're meeting…"
-          className="mt-1 w-full rounded border border-white/10 bg-black/30 px-2 py-1.5 text-xs text-white placeholder-white/30 outline-none focus:border-[#FF9F43]"
+          className="mt-1 w-full rounded-sm border border-field-border bg-surface px-3 py-2 text-sm font-normal text-ink placeholder-ink-muted"
         />
       </label>
 
       {tripDays.length > 0 && (
-        <div className="flex flex-wrap items-center gap-2 text-white/60">
+        <div className="flex flex-wrap items-center gap-2">
           <select
             value={target}
             onChange={(e) => setTarget(e.target.value)}
             aria-label="Another day of the trip"
-            className="rounded border border-white/10 bg-zinc-900 px-1 py-0.5 text-xs text-white outline-none focus:border-[#FF9F43]"
+            className="rounded-sm border border-field-border bg-surface px-1.5 py-1 text-sm text-ink font-normal"
           >
             <option value="">Choose a day…</option>
             {tripDays.map((d) => (
@@ -401,7 +401,7 @@ function StopDetails({ place, onUpdate, tripDays, onMoveToDay }) {
             type="button"
             disabled={!target}
             onClick={() => onMoveToDay(Number(target), false)}
-            className="rounded border border-white/15 px-2 py-0.5 text-white/80 hover:text-white disabled:opacity-40"
+            className="min-h-9 rounded-full border border-link px-3 font-semibold text-link hover:bg-lagoon-tint disabled:opacity-40"
           >
             Move there
           </button>
@@ -409,7 +409,7 @@ function StopDetails({ place, onUpdate, tripDays, onMoveToDay }) {
             type="button"
             disabled={!target}
             onClick={() => onMoveToDay(Number(target), true)}
-            className="rounded border border-white/15 px-2 py-0.5 text-white/80 hover:text-white disabled:opacity-40"
+            className="min-h-9 rounded-full border border-link px-3 font-semibold text-link hover:bg-lagoon-tint disabled:opacity-40"
           >
             Copy there
           </button>

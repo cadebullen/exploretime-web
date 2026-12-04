@@ -325,10 +325,10 @@ function PlaceCard({ place, date, isSaved, otherDays = [], onToggle }) {
       ? `/api/place-photo?ref=${encodeURIComponent(place.photoRef)}&w=480`
       : null;
   return (
-    <li className="rounded-2xl border border-white/10 bg-white/[0.03] overflow-hidden flex flex-col">
+    <li className="flex flex-col overflow-hidden rounded-md border border-line bg-surface">
       {/* Fixed-height photo so every card has the same shape */}
-      <div className="relative h-44 shrink-0 overflow-hidden bg-white/5">
-        {photoSrc && (
+      <div className="relative h-44 shrink-0 overflow-hidden bg-line">
+        {photoSrc ? (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={photoSrc}
@@ -336,80 +336,82 @@ function PlaceCard({ place, date, isSaved, otherDays = [], onToggle }) {
             loading="lazy"
             className="absolute inset-0 h-full w-full object-cover"
           />
+        ) : (
+          <span className="absolute inset-0 flex items-center justify-center text-sm text-ink-muted">
+            No photo
+          </span>
         )}
       </div>
-      <div className="p-4 flex-1 flex flex-col">
-        <p className="text-xs text-white/45">
+      <div className="flex flex-1 flex-col p-4">
+        <p className="text-sm text-ink-muted">
           {place.category}
-          {price && <span className="ml-2 text-white/60">{price}</span>}
+          {price && `, ${price}`}
         </p>
         <h4
-          className="text-base font-semibold text-white mt-1 leading-snug line-clamp-2 min-h-[2.75rem]"
+          className="mt-1 line-clamp-2 min-h-[2.75rem] text-lg font-bold leading-snug"
           title={place.name}
         >
           {place.name}
         </h4>
-        <p className="text-xs text-white/60 mt-1 h-4">
+        <p className="mt-1 flex h-5 items-center gap-1 text-sm">
           {place.rating ? (
             <>
-              ★ {place.rating.toFixed(1)}
+              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="#F0B429" stroke="var(--marigold-ink)" strokeWidth="1.5" strokeLinejoin="round"><path d="M12 3l2.8 5.7 6.2.9-4.5 4.4 1 6.2L12 17.3 6.5 20.2l1-6.2L3 9.6l6.2-.9z" /></svg>
+              <span className="font-semibold">{place.rating.toFixed(1)}</span>
               {place.ratingCount > 0 && (
-                <span className="text-white/35">
-                  {" "}
-                  ({place.ratingCount.toLocaleString()})
-                </span>
+                <span className="text-ink-muted">({place.ratingCount.toLocaleString()} reviews)</span>
               )}
             </>
           ) : (
-            <span className="text-white/35">No ratings yet</span>
+            <span className="text-ink-muted">No ratings yet</span>
           )}
         </p>
-        <p className="text-xs mt-1 h-4 truncate">
+        <p className="mt-1 h-5 truncate text-sm">
           {hours ? (
             <>
-              <span className="text-white/60">{hours}</span>
+              {hours}
               {date && (
-                <span className="text-white/35">
+                <span className="text-ink-muted">
                   {" "}
                   on {date.toLocaleDateString("en-US", { weekday: "long" })}
                 </span>
               )}
             </>
           ) : (
-            <span className="text-white/35">Hours not listed</span>
+            <span className="text-ink-muted">Hours not listed</span>
           )}
         </p>
-        <p
-          className="text-xs text-white/35 mt-1 line-clamp-2 min-h-[2rem]"
-          title={place.address}
-        >
+        <p className="mt-1 line-clamp-2 min-h-[2.5rem] text-sm text-ink-muted" title={place.address}>
           {place.address}
         </p>
-        <p className="mt-3 h-6">
+        <p className="mt-3 h-7">
           {otherDays.length > 0 && (
-            <span className="inline-flex items-center rounded-md bg-[#FF9F43]/15 px-2 py-1 text-xs font-medium text-[#FFC48A]">
-              Already planned for Day {otherDays.join(", Day ")}
+            <span className="inline-flex items-center rounded-full bg-marigold-tint px-2.5 py-1 text-sm font-bold text-marigold-ink">
+              Already planned for Day {otherDays.join(" and ")}
             </span>
           )}
         </p>
-        <div className="mt-auto pt-3 flex items-center gap-2">
+        <div className="mt-auto flex flex-wrap items-center gap-x-4 gap-y-2 pt-3">
           <button
             type="button"
             onClick={() => onToggle(place)}
             aria-pressed={isSaved}
-            className={`flex-1 px-3 py-2 rounded-lg text-sm font-semibold transition-colors ${
+            className={`inline-flex min-h-11 items-center gap-1.5 rounded-full px-5 font-bold ${
               isSaved
-                ? "bg-white/10 text-white hover:bg-white/15"
-                : "bg-[#FF9F43] text-[#1A1006] hover:brightness-110"
+                ? "bg-booked-tint text-lagoon-deep"
+                : "bg-lagoon text-white hover:opacity-90"
             }`}
           >
-            {isSaved ? "Added ✓" : "Add"}
+            {isSaved && (
+              <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7" /></svg>
+            )}
+            {isSaved ? "Added" : "Add"}
           </button>
           <a
             href={place.mapsUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="px-3 py-2 rounded-lg text-sm text-white/70 border border-white/15 hover:text-white hover:border-white/30 transition-colors"
+            className="font-semibold text-link underline hover:text-ink"
           >
             Map
           </a>
@@ -418,7 +420,7 @@ function PlaceCard({ place, date, isSaved, otherDays = [], onToggle }) {
               href={place.website}
               target="_blank"
               rel="noopener noreferrer"
-              className="px-3 py-2 rounded-lg text-sm text-white/70 border border-white/15 hover:text-white hover:border-white/30 transition-colors"
+              className="font-semibold text-link underline hover:text-ink"
             >
               Website
             </a>
@@ -619,14 +621,23 @@ export default function DayActivities({
     "What types of activities do you enjoy?",
   ][step];
 
+  // Choice buttons on the dark trip-style panel: outline when off, marigold
+  // fill when on (design system chips).
+  const choice = (on) =>
+    `rounded-full border px-4 text-left transition-colors ${
+      on
+        ? "border-marigold bg-marigold text-[#132238]"
+        : "border-[#3A4D6B] text-[#F1F4F2] hover:border-[#C7D2DD]"
+    }`;
+
   return (
-    <div className="space-y-8">
+    <div className="space-y-10">
       {!editingPreferences && profile && (
         <div className="flex justify-end print:hidden">
           <button
             type="button"
             onClick={openPreferencesEditor}
-            className="px-3 py-1.5 rounded-lg text-xs font-semibold border border-white/20 text-white/70 hover:text-white hover:border-white/40 transition-colors"
+            className="min-h-11 rounded-full border border-link px-5 font-bold text-link hover:bg-lagoon-tint"
           >
             Change preferences
           </button>
@@ -634,121 +645,84 @@ export default function DayActivities({
       )}
 
       {editingPreferences && (
-        <section className="rounded-2xl border border-white/10 bg-white/5 p-5 space-y-5">
-          <div className="flex items-center justify-between mb-1">
+        <section aria-labelledby="style-h" className="space-y-5 rounded-md bg-ink-surface p-6 text-[#F1F4F2]">
+          <div className="flex items-center justify-between">
             {step > 0 ? (
               <button
                 type="button"
                 onClick={() => setStep((s) => Math.max(0, s - 1))}
-                className="flex items-center gap-1.5 text-xs font-semibold text-white/40 hover:text-white/70 transition-colors uppercase tracking-widest"
+                className="flex min-h-11 items-center gap-1.5 font-semibold text-[#C7D2DD] hover:text-[#F1F4F2]"
               >
-                <svg
-                  className="w-3.5 h-3.5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M15 19l-7-7 7-7"
-                  />
-                </svg>
+                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M15 6l-6 6 6 6" /></svg>
                 Back
               </button>
             ) : (
-              <p className="text-white/40 text-xs font-medium uppercase tracking-widest">
-                Step 1 of {TOTAL_STEPS}
-              </p>
+              <p className="text-[#C7D2DD]">Your trip style</p>
             )}
-
-            <div className="flex gap-1.5">
-              {Array.from({ length: TOTAL_STEPS }).map((_, i) => (
-                <div
-                  key={i}
-                  className="h-1.5 rounded-full transition-all duration-300"
-                  style={{
-                    width: step === i ? "24px" : "6px",
-                    backgroundColor:
-                      step === i ? "#FF9F43" : "rgba(255,255,255,0.2)",
-                  }}
-                />
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <h2 className="text-2xl font-bold text-white tracking-tight">
-              {stepTitle}
-            </h2>
-            <p className="text-xs text-white/45 mt-2">
-              These answers personalize activity suggestions for this trip.
+            <p className="text-sm text-[#C7D2DD]">
+              Step {step + 1} of {TOTAL_STEPS}
             </p>
           </div>
 
-          <div className="space-y-4 min-h-40">
+          <div>
+            <h2 id="style-h" className="font-display text-[40px] font-extrabold leading-tight">
+              {stepTitle}
+            </h2>
+            <p className="mt-1 text-[#C7D2DD]">
+              Your answers shape the suggestions for this trip.
+            </p>
+          </div>
+
+          <div className="min-h-40 space-y-4">
             {step === 0 && (
-              <div className="grid grid-cols-1 gap-2">
+              <div className="grid gap-2 sm:grid-cols-2">
                 {VIBE_OPTIONS.map(({ value, label, description }) => (
                   <button
                     key={value}
                     type="button"
+                    aria-pressed={draft.vibe === value}
                     onClick={() => setDraft((p) => ({ ...p, vibe: value }))}
-                    className={`px-3 py-2.5 rounded-lg text-left border transition-colors ${
-                      draft.vibe === value
-                        ? "bg-[#FF9F43] border-[#FF9F43] text-[#1A1006]"
-                        : "border-white/20 text-white/70 hover:text-white"
-                    }`}
+                    className={`${choice(draft.vibe === value)} rounded-md py-3`}
                   >
-                    <p className="text-sm font-semibold">{label}</p>
-                    <p className="text-[11px] opacity-85 mt-1 leading-relaxed">
-                      {description}
-                    </p>
+                    <p className="font-bold">{label}</p>
+                    <p className="mt-1 text-sm leading-relaxed">{description}</p>
                   </button>
                 ))}
               </div>
             )}
 
             {step === 1 && (
-              <div className="grid grid-cols-1 gap-2">
+              <div className="flex flex-wrap gap-2">
                 {BUDGET_OPTIONS.map(({ value, label, description }) => (
                   <button
                     key={value}
                     type="button"
+                    aria-pressed={draft.budget === value}
+                    title={description}
                     onClick={() => setDraft((p) => ({ ...p, budget: value }))}
-                    className={`px-3 py-2.5 rounded-lg text-left border transition-colors ${
-                      draft.budget === value
-                        ? "bg-[#FF9F43] border-[#FF9F43] text-[#1A1006]"
-                        : "border-white/20 text-white/70 hover:text-white"
-                    }`}
+                    className={`${choice(draft.budget === value)} min-h-11 font-semibold`}
                   >
-                    <p className="text-sm font-semibold">{label}</p>
-                    <p className="text-[11px] opacity-85 mt-1 leading-relaxed">
-                      {description}
-                    </p>
+                    {label}
                   </button>
                 ))}
+                <p className="w-full pt-2 text-sm text-[#C7D2DD]">
+                  {BUDGET_OPTIONS.find((b) => b.value === draft.budget)?.description}
+                </p>
               </div>
             )}
 
             {step === 2 && (
-              <div className="grid grid-cols-1 gap-2">
+              <div className="grid gap-2 sm:grid-cols-2">
                 {SOCIAL_OPTIONS.map(({ value, label, description }) => (
                   <button
                     key={value}
                     type="button"
+                    aria-pressed={draft.social === value}
                     onClick={() => setDraft((p) => ({ ...p, social: value }))}
-                    className={`px-3 py-2.5 rounded-lg text-left border transition-colors ${
-                      draft.social === value
-                        ? "bg-[#FF9F43] border-[#FF9F43] text-[#1A1006]"
-                        : "border-white/20 text-white/70 hover:text-white"
-                    }`}
+                    className={`${choice(draft.social === value)} rounded-md py-3`}
                   >
-                    <p className="text-sm font-semibold">{label}</p>
-                    <p className="text-[11px] opacity-85 mt-1 leading-relaxed">
-                      {description}
-                    </p>
+                    <p className="font-bold">{label}</p>
+                    <p className="mt-1 text-sm leading-relaxed">{description}</p>
                   </button>
                 ))}
               </div>
@@ -756,9 +730,7 @@ export default function DayActivities({
 
             {step === 3 && (
               <>
-                <p className="text-xs text-white/45">
-                  Select one or more interests
-                </p>
+                <p className="text-[#C7D2DD]">Pick as many as you like.</p>
                 <div className="flex flex-wrap gap-2">
                   {INTEREST_OPTIONS.map((interest) => {
                     const active = draft.interests.includes(interest.id);
@@ -766,12 +738,9 @@ export default function DayActivities({
                       <button
                         key={interest.id}
                         type="button"
+                        aria-pressed={active}
                         onClick={() => toggleInterest(interest.id)}
-                        className={`px-3 py-1.5 rounded-lg text-xs border transition-colors ${
-                          active
-                            ? "bg-[#FF9F43] border-[#FF9F43] text-[#1A1006]"
-                            : "border-white/20 text-white/70 hover:text-white"
-                        }`}
+                        className={`${choice(active)} min-h-11 text-sm font-semibold`}
                       >
                         {interest.label}
                       </button>
@@ -787,7 +756,7 @@ export default function DayActivities({
               <button
                 type="button"
                 onClick={() => setEditingPreferences(false)}
-                className="px-3 py-2 rounded-lg text-xs font-semibold text-white/45 border border-white/10 hover:border-white/25 hover:text-white/70 transition-colors"
+                className="min-h-11 rounded-full px-5 font-semibold text-[#C7D2DD] hover:text-[#F1F4F2]"
               >
                 Cancel
               </button>
@@ -800,26 +769,18 @@ export default function DayActivities({
                 type="button"
                 onClick={() => setStep((s) => Math.min(TOTAL_STEPS - 1, s + 1))}
                 disabled={!canContinue}
-                className="px-4 py-2 rounded-lg text-sm font-semibold text-[#1A1006] transition-opacity"
-                style={{
-                  backgroundColor: "#FF9F43",
-                  opacity: canContinue ? 1 : 0.35,
-                }}
+                className="min-h-11 rounded-full bg-marigold px-6 font-bold text-[#132238] disabled:opacity-40"
               >
-                Continue -&gt;
+                Continue
               </button>
             ) : (
               <button
                 type="button"
                 onClick={completePreferences}
                 disabled={!canContinue}
-                className="px-4 py-2 rounded-lg text-sm font-semibold text-[#1A1006] transition-opacity"
-                style={{
-                  backgroundColor: "#FF9F43",
-                  opacity: canContinue ? 1 : 0.35,
-                }}
+                className="min-h-11 rounded-full bg-marigold px-6 font-bold text-[#132238] disabled:opacity-40"
               >
-                Save preferences
+                Save my trip style
               </button>
             )}
           </div>
@@ -828,18 +789,18 @@ export default function DayActivities({
 
       {!editingPreferences && profile && (
         <>
-          <section>
-            <div className="mb-3 flex flex-wrap items-center gap-3">
-              <h2 className="text-lg font-semibold text-white">
+          <section aria-labelledby="plan-h">
+            <div className="mb-4 flex flex-wrap items-center gap-4">
+              <h2 id="plan-h" className="font-display text-[40px] font-extrabold leading-tight">
                 Your plan for this day
               </h2>
               {beforeAutoPlan ? (
-                <span className="text-sm text-white/70">
+                <span className="text-ink-muted">
                   Filled in your day.{" "}
                   <button
                     type="button"
                     onClick={undoAutoPlan}
-                    className="text-white underline underline-offset-2 hover:no-underline"
+                    className="font-semibold text-link underline"
                   >
                     Undo
                   </button>
@@ -849,7 +810,7 @@ export default function DayActivities({
                   <button
                     type="button"
                     onClick={planMyDay}
-                    className="rounded-lg bg-[#FF9F43] px-3 py-1.5 text-sm font-semibold text-[#1A1006] hover:brightness-110 print:hidden"
+                    className="min-h-11 rounded-full bg-lagoon px-5 font-bold text-white hover:opacity-90 print:hidden"
                     title="Adds breakfast, lunch, dinner and a few activities that fit your preferences, then orders them for the shortest route"
                   >
                     {saved.length ? "Fill in the rest of my day" : "Plan my day for me"}
@@ -872,17 +833,22 @@ export default function DayActivities({
             />
           </section>
 
-          <section className="space-y-8 print:hidden">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <h2 className="text-lg font-semibold text-white">
-                Suggestions{city ? ` in ${city}` : ""}
-              </h2>
-              <label className="flex items-center gap-2 text-sm text-white/60">
+          <section aria-labelledby="ideas-h" className="space-y-8 print:hidden">
+            <div className="flex flex-wrap items-end justify-between gap-3">
+              <div>
+                <h2 id="ideas-h" className="font-display text-[40px] font-extrabold leading-tight">
+                  Ideas for this day{city ? ` in ${city}` : ""}
+                </h2>
+                <p className="text-ink-muted">
+                  Matched to your trip style, open at the time you pick.
+                </p>
+              </div>
+              <label className="flex items-center gap-2 text-sm font-semibold">
                 Time of day
                 <select
                   value={timeOfDay}
                   onChange={(e) => setTimeOfDay(e.target.value)}
-                  className="rounded-lg border border-white/15 bg-zinc-900 px-3 py-2 text-sm font-medium text-white outline-none focus:border-[#FF9F43]"
+                  className="rounded-sm border border-field-border bg-surface px-3 py-2.5 text-base font-normal text-ink"
                 >
                   {BLOCKS.map((b) => (
                     <option key={b} value={b}>
@@ -894,25 +860,21 @@ export default function DayActivities({
             </div>
 
             {rainy && !placesLoading && (
-              <p className="text-sm text-white/70">
-                🌧️ Rain is likely in the {timeOfDay.toLowerCase()}
+              <p role="note" className="rounded-md bg-lagoon-tint px-4 py-3 text-lagoon-deep">
+                Rain is likely in the {timeOfDay.toLowerCase()}
                 {dayWeather?.kind === "typical" ? " on this date in past years" : ""}
                 , so indoor places come first.
               </p>
             )}
 
             {placesLoading && (
-              <div className="flex items-center gap-2 text-sm text-white/45">
-                <div className="w-3 h-3 border-2 border-white/20 border-t-white/60 rounded-full animate-spin" />
-                Finding places that match your preferences…
-              </div>
+              <p className="text-ink-muted">Finding places that match your trip style…</p>
             )}
 
             {!placesLoading && placesError && (
-              <p className="text-sm text-white/60">
-                Couldn&apos;t load suggestions ({placesError}). Check that
-                PLACES_KEY is set and the Places API is enabled, then reload
-                the page.
+              <p role="alert" className="rounded-md bg-marigold-tint px-4 py-3 text-marigold-ink">
+                Couldn&apos;t load ideas ({placesError}). Check that PLACES_KEY
+                is set and the Places API is enabled, then reload the page.
               </p>
             )}
 
@@ -923,10 +885,10 @@ export default function DayActivities({
                 { kind: "food", title: "Food" },
               ].map(({ kind, title }) => (
                 <div key={kind}>
-                  <div className="flex items-center justify-between gap-3 mb-3">
-                    <h3 className="text-base font-semibold text-white">
+                  <div className="mb-3 flex items-center justify-between gap-3">
+                    <h3 className="text-lg font-bold">
                       {title}
-                      <span className="ml-2 text-sm font-normal text-white/45">
+                      <span className="ml-2 text-sm font-normal text-ink-muted">
                         {TIME_RANGE_LABELS[timeOfDay]}
                       </span>
                     </h3>
@@ -934,21 +896,21 @@ export default function DayActivities({
                       <button
                         type="button"
                         onClick={() => refreshList(kind)}
-                        className="flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-1.5 text-sm text-white/70 hover:text-white hover:border-white/30 transition-colors"
+                        className="inline-flex min-h-11 items-center gap-1.5 rounded-full border border-link px-4 font-semibold text-link hover:bg-lagoon-tint"
                       >
-                        <span aria-hidden="true">↻</span>
+                        <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7" /></svg>
                         Show other {kind === "food" ? "food spots" : "activities"}
                       </button>
                     )}
                   </div>
                   {lists[kind].shown.length === 0 ? (
-                    <p className="text-sm text-white/50">
+                    <p className="text-ink-muted">
                       {kind === "food"
-                        ? `No ${timeOfDay.toLowerCase()} food spots found here.`
+                        ? `No ${timeOfDay.toLowerCase()} food spots found here. Try another time of day.`
                         : `No ${timeOfDay.toLowerCase()} activities found for your interests. Try another time of day, or add interests with Change preferences.`}
                     </p>
                   ) : (
-                    <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-6">
+                    <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
                       {lists[kind].shown.map((place) => (
                         <PlaceCard
                           key={place.id}

@@ -7,7 +7,12 @@ const MAPS_KEY = process.env.NEXT_PUBLIC_MAPS_KEY;
 // Advanced markers need a map ID. DEMO_MAP_ID works for development; for
 // production create a map ID in Google Cloud and set NEXT_PUBLIC_MAPS_MAP_ID.
 const MAP_ID = process.env.NEXT_PUBLIC_MAPS_MAP_ID || "DEMO_MAP_ID";
-const ACCENT = "#FF9F43";
+// Design tokens: ink pins, marigold for the selected stop, lagoon/harbor routes.
+const INK = "#132238";
+const PAPER = "#F1F4F2";
+const MARIGOLD = "#F0B429";
+const LAGOON = "#0B6E6E";
+const HARBOR = "#2B4A6B";
 
 // Loads the Google Maps JavaScript API once per page.
 let mapsPromise = null;
@@ -30,7 +35,7 @@ function loadGoogleMaps() {
 }
 
 // Round numbered pin for an advanced marker.
-function pinElement(text, { fill, ring = "#1A1006" }) {
+function pinElement(text, { fill, color = PAPER, ring = PAPER }) {
   const el = document.createElement("div");
   el.textContent = text;
   el.style.cssText = [
@@ -39,12 +44,12 @@ function pinElement(text, { fill, ring = "#1A1006" }) {
     "border-radius:50%",
     `background:${fill}`,
     `border:2px solid ${ring}`,
-    "color:#1A1006",
-    "font:700 12px system-ui, sans-serif",
+    `color:${color}`,
+    "font:700 13px var(--font-figtree), system-ui, sans-serif",
     "display:flex",
     "align-items:center",
     "justify-content:center",
-    "box-shadow:0 1px 4px rgba(0,0,0,.5)",
+    "box-shadow:0 1px 4px rgba(19,34,56,.35)",
     "cursor:pointer",
   ].join(";");
   return el;
@@ -110,7 +115,10 @@ export default function DayMap({
           center: { lat: 0, lng: 0 },
           zoom: 2,
           mapId: MAP_ID,
-          colorScheme: maps.ColorScheme?.DARK ?? "DARK",
+          colorScheme:
+            document.documentElement.getAttribute("data-theme") === "dark"
+              ? maps.ColorScheme?.DARK ?? "DARK"
+              : maps.ColorScheme?.LIGHT ?? "LIGHT",
           disableDefaultUI: true,
           zoomControl: true,
           fullscreenControl: true,
@@ -140,7 +148,9 @@ export default function DayMap({
         position: place.location,
         title: `${place.n}. ${place.name}`,
         content: pinElement(String(place.n), {
-          fill: place.id === selectedId ? "#FFFFFF" : ACCENT,
+          ...(place.id === selectedId
+            ? { fill: MARIGOLD, color: INK, ring: INK }
+            : { fill: INK }),
         }),
         zIndex: place.id === selectedId ? 1000 : i,
         gmpClickable: true,
@@ -149,7 +159,7 @@ export default function DayMap({
       return marker;
     });
 
-    // Starting point: a white "S" pin.
+    // Starting point: a marigold "S" pin.
     if (startMarkerRef.current) startMarkerRef.current.map = null;
     startMarkerRef.current = null;
     if (start?.location) {
@@ -158,7 +168,9 @@ export default function DayMap({
         position: start.location,
         title: `Start: ${start.name}`,
         content: pinElement("S", {
-          fill: selectedId === "start" ? ACCENT : "#FFFFFF",
+          fill: MARIGOLD,
+          color: INK,
+          ring: selectedId === "start" ? INK : PAPER,
         }),
         zIndex: 999,
         gmpClickable: true,
@@ -256,7 +268,7 @@ export default function DayMap({
             strokeOpacity: 0,
             icons: [
               {
-                icon: { path: "M 0,-1 0,1", strokeOpacity: 0.9, strokeColor: ACCENT, scale: 3 },
+                icon: { path: "M 0,-1 0,1", strokeOpacity: 0.9, strokeColor: INK, scale: 3 },
                 offset: "0",
                 repeat: "12px",
               },
@@ -266,7 +278,7 @@ export default function DayMap({
         return new maps.Polyline({
           map: mapRef.current,
           path,
-          strokeColor: leg.mode === "TRANSIT" ? "#7DD3FC" : ACCENT,
+          strokeColor: leg.mode === "TRANSIT" ? LAGOON : HARBOR,
           strokeOpacity: 0.9,
           strokeWeight: 4,
         });
@@ -275,7 +287,7 @@ export default function DayMap({
 
   if (error === "missing-key") {
     return (
-      <div className="h-full min-h-72 rounded-2xl border border-dashed border-white/15 flex items-center justify-center p-6 text-center text-sm text-white/50">
+      <div className="flex h-full min-h-72 items-center justify-center rounded-2xl border border-dashed border-line bg-surface p-6 text-center text-ink-muted">
         Add NEXT_PUBLIC_MAPS_KEY to .env.local and restart the dev server to
         see this day on a map.
       </div>
@@ -283,7 +295,7 @@ export default function DayMap({
   }
   if (error) {
     return (
-      <div className="h-full min-h-72 rounded-2xl border border-dashed border-white/15 flex items-center justify-center p-6 text-center text-sm text-white/50">
+      <div className="flex h-full min-h-72 items-center justify-center rounded-2xl border border-dashed border-line bg-surface p-6 text-center text-ink-muted">
         {error}. Check that the Maps JavaScript API is enabled for
         NEXT_PUBLIC_MAPS_KEY.
       </div>
@@ -291,10 +303,10 @@ export default function DayMap({
   }
 
   return (
-    <div className="relative h-full min-h-72 rounded-2xl overflow-hidden border border-white/10 bg-white/5">
+    <div className="relative h-full min-h-72 overflow-hidden rounded-2xl border border-line bg-surface">
       <div ref={containerRef} className="absolute inset-0" />
       {stops.length < plan.length && (
-        <p className="absolute bottom-2 left-2 rounded-md bg-black/70 px-2 py-1 text-xs text-white/70">
+        <p className="absolute bottom-2 left-2 rounded-full bg-ink-surface px-3 py-1 text-sm text-white">
           Locating {plan.length - stops.length} place
           {plan.length - stops.length === 1 ? "" : "s"}…
         </p>

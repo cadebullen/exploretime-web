@@ -317,8 +317,8 @@ export default function DayPlanner({
       }}
     />
   ) : start ? (
-    <div className="flex items-center gap-3 rounded-xl border border-white/15 bg-white/[0.06] px-3 py-3">
-      <span className="w-6 h-6 shrink-0 rounded-full bg-white text-[#1A1006] flex items-center justify-center text-xs font-bold">
+    <div className="flex items-center gap-3 rounded-md border border-line bg-surface px-3 py-3">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-marigold text-sm font-bold text-[#132238]">
         S
       </span>
       <button
@@ -331,8 +331,8 @@ export default function DayPlanner({
           Start: {start.name}
         </span>
         <span
-          className={`block text-xs truncate ${
-            legsByFromId.start?.far ? "text-[#FFC48A]" : "text-white/40"
+          className={`block text-sm truncate ${
+            legsByFromId.start?.far ? "text-marigold-ink" : "text-ink-muted"
           }`}
         >
           {legsByFromId.start
@@ -343,14 +343,14 @@ export default function DayPlanner({
       <button
         type="button"
         onClick={() => setPickingStart(true)}
-        className="text-xs text-white/60 hover:text-white"
+        className="text-sm font-semibold text-link underline hover:text-ink"
       >
         Change
       </button>
       <button
         type="button"
         onClick={() => onStartChange(null, false)}
-        className="text-xs text-white/50 hover:text-white"
+        className="text-sm font-semibold text-danger underline"
       >
         Remove
       </button>
@@ -359,7 +359,7 @@ export default function DayPlanner({
     <button
       type="button"
       onClick={() => setPickingStart(true)}
-      className="w-full rounded-xl border border-dashed border-white/20 px-3 py-3 text-left text-sm text-white/60 hover:text-white hover:border-white/40 transition-colors"
+      className="w-full rounded-md border-2 border-dashed border-field-border px-4 py-3.5 text-left font-semibold text-link hover:border-link"
     >
       + Add a starting point (e.g. your hotel)
     </button>
@@ -376,7 +376,7 @@ export default function DayPlanner({
           <button
             type="button"
             onClick={() => setAddingPlace(true)}
-            className="w-full rounded-xl border border-dashed border-white/20 px-3 py-3 text-left text-sm text-white/60 hover:text-white hover:border-white/40 transition-colors"
+            className="w-full rounded-md border-2 border-dashed border-field-border px-4 py-3.5 text-left font-semibold text-link hover:border-link"
           >
             + Add a specific place
           </button>
@@ -387,7 +387,7 @@ export default function DayPlanner({
     return (
       <div className="space-y-3">
         {startSection}
-        <p className="text-sm text-white/45">
+        <p className="text-ink-muted">
           Nothing planned yet. Add places from the suggestions below, or add a
           specific place.
         </p>
@@ -397,18 +397,18 @@ export default function DayPlanner({
   }
 
   const btn = (active) =>
-    `rounded-lg px-3 py-1.5 border text-sm transition-colors ${
+    `min-h-11 rounded-full border px-4 font-bold transition-colors ${
       active
-        ? "border-[#FF9F43] bg-[#FF9F43]/15 text-white"
-        : "border-white/15 text-white/60 hover:text-white"
+        ? "border-ink-surface bg-ink-surface text-[#F1F4F2]"
+        : "border-field-border text-ink hover:border-ink"
     }`;
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-5">
       {/* Controls */}
-      <div className="flex flex-wrap items-center gap-x-5 gap-y-3 text-sm print:hidden">
+      <div className="flex flex-wrap items-center gap-x-6 gap-y-3 print:hidden">
         <div className="flex items-center gap-2">
-          <span className="text-white/50">Travel by</span>
+          <span className="font-semibold">Travel by</span>
           {[
             ["BEST", "Best"],
             ["WALK", "Walk"],
@@ -427,12 +427,12 @@ export default function DayPlanner({
           ))}
         </div>
 
-        <label className="flex items-center gap-2 text-white/60">
+        <label className="flex items-center gap-2 font-semibold">
           Day starts at
           <select
             value={dayStartMin}
             onChange={(e) => onDayStartChange(Number(e.target.value))}
-            className="rounded-lg border border-white/15 bg-zinc-900 px-2 py-1.5 text-sm text-white outline-none focus:border-[#FF9F43]"
+            className="rounded-sm border border-field-border bg-surface px-3 py-2.5 text-base font-normal text-ink"
           >
             {Array.from({ length: 15 }, (_, i) => 5 * 60 + i * 30).map((m) => (
               <option key={m} value={m}>
@@ -445,7 +445,7 @@ export default function DayPlanner({
         {locatedCount >= 2 &&
           (beforeShortest ? (
             <span className="flex items-center gap-2">
-              <span className="text-white/70">Reordered for the shortest route.</span>
+              <span className="text-ink-muted">Reordered for the shortest route.</span>
               <button
                 type="button"
                 onClick={undoShortest}
@@ -459,7 +459,7 @@ export default function DayPlanner({
               type="button"
               onClick={applyShortest}
               disabled={alreadyShortest}
-              className="rounded-lg border border-white/15 px-3 py-1.5 text-white/80 hover:text-white hover:border-white/30 disabled:opacity-40 disabled:hover:text-white/80 disabled:hover:border-white/15"
+              className="inline-flex min-h-11 items-center rounded-full border border-link px-4 font-semibold text-link hover:bg-lagoon-tint disabled:opacity-40 disabled:hover:bg-transparent"
             >
               {alreadyShortest ? "Already the shortest route" : "Reorder for shortest route"}
             </button>
@@ -469,7 +469,7 @@ export default function DayPlanner({
           <button
             type="button"
             onClick={() => setMapOpen(true)}
-            className="ml-auto rounded-lg px-3 py-1.5 bg-[#FF9F43] text-[#1A1006] font-semibold"
+            className="ml-auto min-h-11 rounded-full bg-lagoon px-5 font-bold text-white"
           >
             View map
           </button>
@@ -478,23 +478,23 @@ export default function DayPlanner({
 
       {/* Notices */}
       {(anyFar || routeError || issueCount > 0) && (
-        <div className="space-y-1">
+        <div role="note" className="space-y-1 rounded-md bg-marigold-tint px-4 py-3.5">
           {issueCount > 0 && (
-            <p className="text-xs text-[#FFC48A]">
+            <p className="text-marigold-ink">
               {issueCount === 1
                 ? "1 stop has a timing problem (closed, or not open when you'd arrive). See the orange note under it."
                 : `${issueCount} stops have timing problems (closed, or not open when you'd arrive). See the orange notes under them.`}
             </p>
           )}
           {anyFar && (
-            <p className="text-xs text-[#FFC48A]">
+            <p className="text-marigold-ink">
               {mode === "WALK"
                 ? "Some stops are over 45 minutes apart on foot. Try Best or Drive, reorder for the shortest route, or move far places to another day."
                 : "Some stops are over 45 minutes apart. Reorder for the shortest route, or move far places to another day."}
             </p>
           )}
           {routeError && (
-            <p className="text-xs text-white/50">
+            <p className="text-sm text-ink-muted">
               Travel times unavailable ({routeError}). Check that the Routes
               API is enabled for PLACES_KEY.
             </p>
@@ -504,7 +504,7 @@ export default function DayPlanner({
 
       {ordered.length > 0 && (
         <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
-          <span className="text-white/70">
+          <span>
             {spend.priced > 0 ? (
               <>
                 Estimated spend:{" "}
@@ -512,7 +512,7 @@ export default function DayPlanner({
                   {spend.high === 0 ? "free" : `~$${spend.low}–$${spend.high}`}
                 </span>{" "}
                 per person
-                <span className="text-white/40">
+                <span className="text-ink-muted">
                   {" "}
                   (rough, from Google price levels
                   {spend.unpriced > 0
@@ -522,7 +522,7 @@ export default function DayPlanner({
                 </span>
               </>
             ) : (
-              <span className="text-white/40">No price info for these places yet.</span>
+              <span className="text-ink-muted">No price info for these places yet.</span>
             )}
           </span>
           <span className="ml-auto flex gap-2 print:hidden">
@@ -532,7 +532,7 @@ export default function DayPlanner({
                 target="_blank"
                 rel="noopener noreferrer"
                 title={`Directions through every stop in order (${mapsLinks[0].mode})`}
-                className="rounded-lg border border-white/15 px-3 py-1.5 text-white/80 hover:text-white hover:border-white/30"
+                className="inline-flex min-h-11 items-center rounded-full border border-link px-4 font-semibold text-link hover:bg-lagoon-tint"
               >
                 Open in Google Maps
               </a>
@@ -543,13 +543,13 @@ export default function DayPlanner({
                   type="button"
                   onClick={() => setMapsMenuOpen((o) => !o)}
                   aria-expanded={mapsMenuOpen}
-                  className="rounded-lg border border-white/15 px-3 py-1.5 text-white/80 hover:text-white hover:border-white/30"
+                  className="inline-flex min-h-11 items-center rounded-full border border-link px-4 font-semibold text-link hover:bg-lagoon-tint"
                 >
                   Open in Google Maps ▾
                 </button>
                 {mapsMenuOpen && (
-                  <span className="absolute right-0 z-20 mt-1 w-72 rounded-lg border border-white/15 bg-zinc-900 p-1 shadow-xl">
-                    <span className="block px-2 py-1 text-xs text-white/45">
+                  <span className="absolute right-0 z-20 mt-1 w-72 rounded-md border border-line bg-surface p-1.5 shadow-pop">
+                    <span className="block px-3 py-1.5 text-sm text-ink-muted">
                       Google Maps takes up to 11 stops per route, so this day
                       is split into parts.
                     </span>
@@ -560,7 +560,7 @@ export default function DayPlanner({
                         target="_blank"
                         rel="noopener noreferrer"
                         onClick={() => setMapsMenuOpen(false)}
-                        className="block truncate rounded px-2 py-1.5 text-sm text-white/80 hover:bg-white/10 hover:text-white"
+                        className="block truncate rounded-sm px-3 py-2.5 text-ink no-underline hover:bg-paper"
                       >
                         {l.label}
                       </a>
@@ -572,14 +572,14 @@ export default function DayPlanner({
             <button
               type="button"
               onClick={downloadCalendar}
-              className="rounded-lg border border-white/15 px-3 py-1.5 text-white/80 hover:text-white hover:border-white/30"
+              className="inline-flex min-h-11 items-center rounded-full border border-link px-4 font-semibold text-link hover:bg-lagoon-tint"
             >
               Add to calendar
             </button>
             <button
               type="button"
               onClick={() => window.print()}
-              className="rounded-lg border border-white/15 px-3 py-1.5 text-white/80 hover:text-white hover:border-white/30"
+              className="inline-flex min-h-11 items-center rounded-full border border-link px-4 font-semibold text-link hover:bg-lagoon-tint"
             >
               Print
             </button>
@@ -628,12 +628,12 @@ export default function DayPlanner({
       )}
       {!isDesktop && mapOpen && (
             <div
-              className="fixed inset-0 z-[60] flex flex-col bg-black"
+              className="fixed inset-0 z-[60] flex flex-col bg-paper"
               role="dialog"
               aria-modal="true"
               aria-label="Map of this day's plan"
             >
-              <div className="flex items-center justify-between gap-3 border-b border-white/10 px-4 py-3">
+              <div className="flex items-center justify-between gap-3 bg-header px-4 py-3 text-[#F1F4F2]">
                 <p className="text-sm font-semibold text-white">
                   {ordered.length} stop{ordered.length === 1 ? "" : "s"}
                   {start ? ` from ${start.name}` : ""}
@@ -641,7 +641,7 @@ export default function DayPlanner({
                 <button
                   type="button"
                   onClick={() => setMapOpen(false)}
-                  className="rounded-lg border border-white/20 px-3 py-1.5 text-sm text-white"
+                  className="min-h-11 rounded-full border border-[#3A4D6B] px-4 font-semibold text-[#F1F4F2]"
                 >
                   Close
                 </button>

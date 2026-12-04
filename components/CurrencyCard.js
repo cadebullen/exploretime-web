@@ -1,0 +1,116 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { getCurrencyForCity } from "@/lib/utils";
+import { countryFor, currencyName, CURRENCY_CODES } from "@/lib/countries";
+
+// Currency converter from the design: amount and "from" currency, converted
+// into the destination's currency (which can be changed).
+export default function CurrencyCard({ destination, defaultFrom = "USD", onRate }) {
+  const local = getCurrencyForCity(destination);
+  const country = countryFor(destination);
+  const [from, setFrom] = useState(defaultFrom);
+  const [to, setTo] = useState(local);
+  const [amount, setAmount] = useState("50");
+  const [rate, setRate] = useState(null);
+  const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    setTo(getCurrencyForCity(destination));
+  }, [destination]);
+
+  useEffect(() => {
+    setRate(null);
+    setFailed(false);
+    if (!from || !to || from === to) {
+      onRate?.(null);
+      return;
+    }
+    let cancelled = false;
+    setLoading(true);
+    fetch(`/api/currency?from=${from}&to=${to}`)
+      .then((r) => r.json())
+      .then((d) => {
+        if (cancelled) return;
+        if (d.rate) {
+          setRate(d.rate);
+          onRate?.({ from, to, rate: d.rate });
+        } else setFailed(true);
+      })
+      .catch(() => !cancelled && setFailed(true))
+      .finally(() => !cancelled && setLoading(false));
+    return () => {
+      cancelled = true;
+    };
+    // onRate is a notification only
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [from, to]);
+
+  const field = "rounded-sm border border-field-border bg-surface px-3 py-2.5 text-base text-ink";
+  const result =
+    rate && amount ? (parseFloat(amount) * rate).toLocaleString("en-US", { maximumFractionDigits: 2 }) : null;
+
+  return (
+    <form
+      aria-label="Currency converter"
+      onSubmit={(e) => e.preventDefault()}
+      className="flex flex-col gap-2.5 rounded-md border border-line bg-surface p-[22px]"
+    >
+      <h2 className="text-lg font-bold">Currency</h2>
+      <label htmlFor="cur-from" className="text-sm font-semibold">
+        Convert from
+      </label>
+      <div className="flex gap-2">
+        <input
+          aria-label="Amount"
+          type="number"
+          min="0"
+          value={amount}
+          onChange={(e) => setAmount(e.target.value)}
+          className={`${field} w-24`}
+        />
+        <select id="cur-from" value={from} onChange={(e) => setFrom(e.target.value)} className={`${field} min-w-0 flex-1`}>
+          {CURRENCY_CODES.map((c) => (
+            <option key={c} value={c}>
+              {c}, {currencyName(c)}
+            </option>
+          ))}
+        </select>
+      </div>
+      <label htmlFor="cur-to" className="text-sm font-semibold">
+        Into
+      </label>
+      <select id="cur-to" value={to ?? ""} onChange={(e) => setTo(e.target.value)} className={field}>
+        {!to && <option value="">Choose…</option>}
+        {CURRENCY_CODES.map((c) => (
+          <option key={c} value={c}>
+            {c}, {currencyName(c)}
+          </option>
+        ))}
+      </select>
+      <div className="mt-1">
+        {to && from === to ? (
+          <p className="text-ink-muted">
+            {country?.currency === to
+              ? `The local currency is the ${currencyName(to)}, the same as yours.`
+              : "Pick two different currencies."}
+          </p>
+        ) : !to ? (
+          <p className="text-ink-muted">Pick the currency to convert into.</p>
+        ) : loading ? (
+          <p className="text-ink-muted">Getting today&apos;s rate…</p>
+        ) : result !== null ? (
+          <p className="flex items-baseline justify-between">
+            <span className="text-ink-muted">Equals</span>
+            <strong className="font-display text-[32px] font-extrabold text-link">
+              {result} {to}
+            </strong>
+          </p>
+        ) : failed ? (
+          <p className="text-ink-muted">The rate isn&apos;t available right now.</p>
+        ) : null}
+      </div>
+    </form>
+  );
+}

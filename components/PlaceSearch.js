@@ -46,7 +46,7 @@ export default function PlaceSearch({
   }, [query, tripPlaceId]);
 
   return (
-    <div className="rounded-xl border border-white/15 bg-white/[0.03] p-3 space-y-3">
+    <div className="space-y-3 rounded-md border border-line bg-surface p-4">
       <div className="relative">
         <input
           type="text"
@@ -55,25 +55,25 @@ export default function PlaceSearch({
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => e.key === "Escape" && onCancel?.()}
           placeholder={placeholder}
-          className="w-full rounded-lg border border-white/15 bg-black/30 px-3 py-2 text-sm text-white placeholder-white/35 outline-none focus:border-[#FF9F43]"
+          className="w-full rounded-sm border border-field-border bg-surface px-3 py-2.5 text-base text-ink placeholder-ink-muted"
         />
         {(searching || busy) && (
-          <div className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-white/20 border-t-white/60 rounded-full animate-spin" />
+          <div className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-line border-t-ink-muted" />
         )}
       </div>
 
       {results.length > 0 && (
-        <ul className="max-h-56 overflow-y-auto rounded-lg border border-white/10 divide-y divide-white/5">
+        <ul className="max-h-64 divide-y divide-line overflow-y-auto rounded-md border border-line">
           {results.map((r) => (
             <li key={r.id}>
               <button
                 type="button"
                 onClick={() => onPick(r)}
                 disabled={busy}
-                className="w-full text-left px-3 py-2 hover:bg-white/10"
+                className="w-full px-3 py-2.5 text-left hover:bg-paper"
               >
-                <span className="block text-sm text-white">{r.name}</span>
-                <span className="block text-xs text-white/40 truncate">
+                <span className="block font-semibold">{r.name}</span>
+                <span className="block truncate text-sm text-ink-muted">
                   {r.address}
                 </span>
               </button>
@@ -83,7 +83,7 @@ export default function PlaceSearch({
       )}
 
       {(outsideError || error) && (
-        <p className="text-xs text-white/60">{outsideError || error}</p>
+        <p role="alert" className="text-sm text-marigold-ink">{outsideError || error}</p>
       )}
 
       {children}

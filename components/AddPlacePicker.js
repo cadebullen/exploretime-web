@@ -40,12 +40,12 @@ export default function AddPlacePicker({ tripPlaceId, onAdd, onCancel }) {
       error={error}
     >
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <label className="flex items-center gap-2 text-xs text-white/60">
+        <label className="flex items-center gap-2 text-sm font-semibold">
           Add to
           <select
             value={timeBlock}
             onChange={(e) => setTimeBlock(e.target.value)}
-            className="rounded-md border border-white/15 bg-zinc-900 px-2 py-1 text-xs text-white outline-none focus:border-[#FF9F43]"
+            className="rounded-sm border border-field-border bg-surface px-2 py-1.5 text-sm font-normal text-ink"
           >
             {BLOCKS.map((b) => (
               <option key={b} value={b}>
@@ -57,7 +57,7 @@ export default function AddPlacePicker({ tripPlaceId, onAdd, onCancel }) {
         <button
           type="button"
           onClick={onCancel}
-          className="text-xs text-white/50 hover:text-white"
+          className="text-sm font-semibold text-link underline"
         >
           Cancel
         </button>
