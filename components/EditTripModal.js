@@ -5,7 +5,7 @@ import { DayPicker } from "react-day-picker";
 import "react-day-picker/dist/style.css";
 import { updateTrip } from "@/lib/storage";
 
-import { ACCENT, ACCENT_INK, nextRange } from "@/lib/utils";
+import { nextRange } from "@/lib/utils";
 
 function fmt(date) {
   if (!date) return "";
@@ -100,44 +100,54 @@ export default function EditTripModal({ trip, onClose, onSave }) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm px-4"
+      className="fixed inset-0 z-[60] flex items-center justify-center bg-[#132238]/60 px-4 font-sans"
       onClick={handleBackdrop}
     >
-      <div className="w-full max-w-md bg-zinc-950 border border-white/10 rounded-3xl p-7 shadow-2xl space-y-6">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="edit-trip-h"
+        className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-md border border-line bg-surface p-6 text-ink shadow-pop space-y-5"
+      >
         {/* Header */}
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-bold text-white">Edit Trip</h2>
+          <h2 id="edit-trip-h" className="font-display text-[40px] font-extrabold leading-none">
+            Edit trip
+          </h2>
           <button
+            type="button"
             onClick={onClose}
-            className="text-white/30 hover:text-white/70 transition-colors text-lg leading-none"
+            aria-label="Close"
+            className="flex h-11 w-11 items-center justify-center rounded-full text-ink-muted hover:bg-paper hover:text-ink"
           >
-            ✕
+            <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round"><path d="M6 6l12 12M18 6L6 18" /></svg>
           </button>
         </div>
 
         {/* Destination */}
-        <div className="space-y-2">
-          <label className="text-xs font-semibold text-white/40 uppercase tracking-widest">
+        <div className="space-y-1.5">
+          <label htmlFor="edit-dest" className="text-sm font-semibold">
             Destination
           </label>
           <div className="relative">
             <input
+              id="edit-dest"
               type="text"
               value={query}
               onChange={handleQueryChange}
-              placeholder="Search city…"
-              className="w-full bg-white/5 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-white/25 outline-none focus:border-[#FF9F43] transition-colors"
+              placeholder="City or country"
+              className="w-full rounded-sm border border-field-border bg-surface px-3 py-2.5 text-base text-ink placeholder-ink-muted"
             />
             {searching && (
-              <div className="absolute right-3 top-1/2 -translate-y-1/2 w-4 h-4 border-2 border-white/20 border-t-white/60 rounded-full animate-spin" />
+              <div className="absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin rounded-full border-2 border-line border-t-ink-muted" />
             )}
             {suggestions.length > 0 && (
-              <ul className="absolute z-50 top-full mt-1 left-0 right-0 bg-zinc-900 border border-white/10 rounded-xl overflow-hidden shadow-xl">
+              <ul className="absolute left-0 right-0 top-full z-50 mt-1 overflow-hidden rounded-md border border-line bg-surface shadow-pop">
                 {suggestions.map((s) => (
                   <li
                     key={s.place_id}
                     onMouseDown={() => selectSuggestion(s)}
-                    className="px-4 py-3 text-sm text-white/80 hover:bg-white/10 cursor-pointer border-b border-white/5 last:border-0"
+                    className="cursor-pointer border-b border-line px-3 py-2.5 text-sm last:border-0 hover:bg-paper"
                   >
                     {s.description}
                   </li>
@@ -147,26 +157,25 @@ export default function EditTripModal({ trip, onClose, onSave }) {
           </div>
         </div>
 
-        {/* Date picker */}
-        <div className="space-y-2">
-          <label className="text-xs font-semibold text-white/40 uppercase tracking-widest">
-            Dates
-          </label>
+        {/* Dates */}
+        <div className="space-y-1.5">
+          <span className="text-sm font-semibold">Dates</span>
           {range.from && range.to ? (
-            <div className="flex items-center justify-between bg-white/5 rounded-xl px-4 py-3">
-              <span className="text-sm text-white/80">
-                {fmt(range.from)} → {fmt(range.to)}
+            <div className="flex items-center justify-between rounded-md bg-lagoon-tint px-3 py-2.5 text-lagoon-deep">
+              <span>
+                {fmt(range.from)} to {fmt(range.to)}
               </span>
               <button
+                type="button"
                 onClick={() => setRange({ from: undefined, to: undefined })}
-                className="text-white/30 hover:text-white/60 text-xs transition-colors"
+                className="text-sm font-semibold underline"
               >
-                Clear
+                Clear dates
               </button>
             </div>
           ) : (
-            <p className="text-xs text-white/30 px-1">
-              Select a date range below
+            <p className="text-sm text-ink-muted">
+              {range.from ? "Now pick the last day." : "Pick the first day, then the last."}
             </p>
           )}
           <DayPicker
@@ -174,29 +183,26 @@ export default function EditTripModal({ trip, onClose, onSave }) {
             selected={range}
             onSelect={handleRangeSelect}
             disabled={{ before: new Date() }}
-            className="et-calendar et-calendar--boxed font-sans"
+            className="et-calendar et-calendar--ds font-sans"
           />
         </div>
 
         {/* Actions */}
-        <div className="flex gap-3 pt-1">
+        <div className="flex gap-2.5 pt-1">
           <button
+            type="button"
             onClick={onClose}
-            className="flex-1 py-2.5 rounded-xl text-sm font-semibold text-white/40 border border-white/10 hover:border-white/20 transition-colors"
+            className="flex-1 rounded-full border border-field-border py-3 font-semibold text-link hover:border-ink"
           >
             Cancel
           </button>
           <button
+            type="button"
             onClick={handleSave}
             disabled={!canSave}
-            className="flex-1 py-2.5 rounded-xl text-sm font-semibold transition-opacity"
-            style={{
-              backgroundColor: ACCENT,
-              color: ACCENT_INK,
-              opacity: canSave ? 1 : 0.35,
-            }}
+            className="flex-1 rounded-full bg-lagoon py-3 font-bold text-white disabled:opacity-40"
           >
-            Save Trip
+            Save changes
           </button>
         </div>
       </div>

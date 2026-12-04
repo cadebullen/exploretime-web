@@ -100,7 +100,7 @@ export default function OnboardingPage() {
   const datesReady = range.from && range.to;
 
   return (
-    <div className="min-h-screen bg-black relative">
+    <div className="min-h-screen bg-black text-white relative">
       {/* Top-right links */}
       <div className="absolute top-6 right-8 lg:right-20 z-20 flex items-center gap-4 text-sm font-medium">
         {hasTrips && (

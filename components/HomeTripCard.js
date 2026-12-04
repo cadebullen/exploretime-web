@@ -1,0 +1,114 @@
+"use client";
+
+import { formatTemp, useTempUnit } from "@/lib/units";
+
+// A trip on the home page: one solid color, dates and length on top, the city
+// in big display type, and Open plan / Edit. Clicking the card shows that
+// trip's details below.
+const COLORS = [
+  { bg: "#0B6E6E", fg: "#F1F4F2", btnBg: "#F1F4F2", btnFg: "#0B6E6E", edge: "#9CCFCB" },
+  { bg: "#132238", fg: "#F1F4F2", btnBg: "#F1F4F2", btnFg: "#132238", edge: "#6B7C93" },
+  { bg: "#F0B429", fg: "#132238", btnBg: "#132238", btnFg: "#F0B429", edge: "#132238" },
+  { bg: "#2B4A6B", fg: "#F1F4F2", btnBg: "#F1F4F2", btnFg: "#2B4A6B", edge: "#8FA5C0" },
+];
+const PAST = { bg: "#8E3B55", fg: "#F1F4F2", btnBg: "#F1F4F2", btnFg: "#8E3B55", edge: "#D9A3B4" };
+
+function dateRange(start, end) {
+  const s = new Date(start);
+  const e = new Date(end);
+  const sameYear = s.getFullYear() === e.getFullYear();
+  const sameMonth = sameYear && s.getMonth() === e.getMonth();
+  const month = (d) => d.toLocaleDateString("en-US", { month: "short" });
+  if (sameMonth) return `${month(s)} ${s.getDate()} – ${e.getDate()}, ${e.getFullYear()}`;
+  if (sameYear) return `${month(s)} ${s.getDate()} – ${month(e)} ${e.getDate()}, ${e.getFullYear()}`;
+  return `${month(s)} ${s.getDate()}, ${s.getFullYear()} – ${month(e)} ${e.getDate()}, ${e.getFullYear()}`;
+}
+
+// Font size that keeps the city's longest word on one line in the card.
+function citySize(city) {
+  const longest = Math.max(...city.split(/\s+/).map((w) => w.length), 1);
+  return Math.max(48, Math.min(116, Math.floor(272 / (0.52 * longest))));
+}
+
+export default function HomeTripCard({
+  trip,
+  index,
+  past = false,
+  selected = false,
+  country = null,
+  weather = null, // { kind, condition, max } for the first day
+  onSelect,
+  onOpen,
+  onEdit,
+}) {
+  const [unit] = useTempUnit();
+  const c = past ? PAST : COLORS[index % COLORS.length];
+  const parts = trip.destination.split(",").map((s) => s.trim());
+  const city = parts[0];
+  const where = country?.name ?? parts[parts.length - 1];
+  const days =
+    Math.round((new Date(trip.endDate) - new Date(trip.startDate)) / 86400000) + 1;
+
+  let line = where;
+  if (past) line = `${where}, past trip`;
+  else if (weather && weather.kind !== "none" && weather.max !== null) {
+    const temp = formatTemp(weather.max, unit, true);
+    const cond = weather.condition?.toLowerCase();
+    line =
+      weather.kind === "typical"
+        ? `${where}, usually ${temp} and ${cond}`
+        : `${where}, ${temp} and ${cond}`;
+  }
+
+  return (
+    <article
+      role="listitem"
+      onClick={onSelect}
+      className={`flex h-[420px] w-[320px] shrink-0 cursor-pointer snap-start flex-col justify-between rounded-md p-6 ${
+        selected ? "outline outline-[3px] outline-offset-[3px] outline-marigold" : ""
+      }`}
+      style={{ background: c.bg, color: c.fg }}
+      aria-current={selected ? "true" : undefined}
+    >
+      <div className="flex justify-between text-[15px] font-medium">
+        <span>{dateRange(trip.startDate, trip.endDate)}</span>
+        <span>
+          {days} day{days === 1 ? "" : "s"}
+        </span>
+      </div>
+      <div>
+        <h2
+          className="m-0 font-display font-black uppercase"
+          style={{ fontSize: citySize(city), lineHeight: 0.82 }}
+        >
+          {city}
+        </h2>
+        <p className="mt-2.5 text-[17px]">{line}</p>
+      </div>
+      <div className="flex gap-2.5">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpen();
+          }}
+          className="flex-1 rounded-full p-3 text-center font-bold"
+          style={{ background: c.btnBg, color: c.btnFg }}
+        >
+          Open plan
+        </button>
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            onEdit();
+          }}
+          className="rounded-full px-[18px] py-[11px] font-semibold"
+          style={{ border: `1px solid ${c.edge}`, color: c.fg }}
+        >
+          Edit
+        </button>
+      </div>
+    </article>
+  );
+}

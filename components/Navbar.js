@@ -1,45 +1,49 @@
 "use client";
 
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname } from "next/navigation";
 import TempToggle from "@/components/TempToggle";
+import ThemeToggle from "@/components/ThemeToggle";
+
+// Site header from the design: navy in both themes, display-type logo, main
+// links with a marigold underline on the current page. Links are added here
+// as their pages are built.
+const LINKS = [{ href: "/home", label: "Trips", match: ["/home", "/trips"] }];
 
 export default function Navbar() {
-  const router = useRouter();
-
-  const handleNewTrip = () => {
-    router.push("/onboarding");
-  };
+  const pathname = usePathname() ?? "";
 
   return (
-    <nav className="sticky top-0 z-50 border-b border-white/10 bg-black/80 backdrop-blur-md">
-      <div className="max-w-[1600px] mx-auto px-6 lg:px-10 2xl:px-16 h-16 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
-          <Link href="/onboarding" className="flex items-center gap-2.5">
-            <span className="text-xl">🌍</span>
-            <span className="text-base font-bold tracking-tight text-white">
-              ExploreTime
-            </span>
-          </Link>
-          <Link
-            href="/home"
-            className="text-sm font-medium text-white/80 hover:text-white transition-colors"
-          >
-            Home
-          </Link>
-        </div>
-        <div className="flex items-center gap-3">
-          <button
-            onClick={handleNewTrip}
-            className="flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded-lg border border-white/20 text-white/80 hover:text-white hover:bg-white/10 transition-all"
-          >
-            <span className="text-base leading-none">+</span>
-            New Trip
-          </button>
-
-          <TempToggle />
-        </div>
+    <header className="sticky top-0 z-50 bg-header text-[#F1F4F2] font-sans">
+      <div className="mx-auto flex max-w-[1280px] flex-wrap items-center gap-3.5 px-8 py-3.5">
+        <Link
+          href="/home"
+          className="font-display text-[32px] font-black leading-none text-[#F1F4F2] no-underline"
+        >
+          ExploreTime
+        </Link>
+        <nav aria-label="Main" className="flex flex-1 flex-wrap">
+          {LINKS.map((l) => {
+            const current = l.match.some((m) => pathname.startsWith(m));
+            return (
+              <Link
+                key={l.href}
+                href={l.href}
+                aria-current={current ? "page" : undefined}
+                className={`px-2.5 py-3 no-underline ${
+                  current
+                    ? "font-semibold text-[#F1F4F2] shadow-[inset_0_-3px_0_#F0B429]"
+                    : "font-medium text-[#C7D2DD] hover:text-[#F1F4F2]"
+                }`}
+              >
+                {l.label}
+              </Link>
+            );
+          })}
+        </nav>
+        <TempToggle />
+        <ThemeToggle />
       </div>
-    </nav>
+    </header>
   );
 }
