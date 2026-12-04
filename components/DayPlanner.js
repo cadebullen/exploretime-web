@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import DayPlan from "@/components/DayPlan";
+import { useTheme } from "@/lib/useTheme";
 import DayMap, { legLabel } from "@/components/DayMap";
 import StartPointPicker from "@/components/StartPointPicker";
 import AddPlacePicker from "@/components/AddPlacePicker";
@@ -46,6 +47,7 @@ export default function DayPlanner({
   tripName = "",
 }) {
   const ordered = useMemo(() => orderPlan(plan), [plan]);
+  const theme = useTheme();
   const [selectedId, setSelectedId] = useState(null);
   const mode = travelMode;
   const setMode = (m) => onTravelChange({ travelMode: m, legModes: {} });
@@ -298,6 +300,9 @@ export default function DayPlanner({
 
   const map = (
     <DayMap
+      // Google Maps only takes a color scheme when the map is created, so a
+      // theme change remounts the map.
+      key={theme}
       plan={ordered}
       start={start}
       route={route}
@@ -327,7 +332,7 @@ export default function DayPlanner({
         className="flex-1 min-w-0 text-left"
         title="Show on map"
       >
-        <span className="block text-sm font-medium text-white truncate">
+        <span className="block truncate font-semibold">
           Start: {start.name}
         </span>
         <span
@@ -386,12 +391,32 @@ export default function DayPlanner({
   if (ordered.length === 0 && !start) {
     return (
       <div className="space-y-3">
+        <div className="rounded-md border-2 border-dashed border-field-border px-7 py-8">
+          <p className="font-display text-[40px] font-extrabold leading-none">This day is wide open</p>
+          <p className="mt-2.5 leading-relaxed text-ink-muted">
+            Add your own stops, or pick from the ideas below. They match your
+            interests and budget.
+          </p>
+          <div className="mt-5 flex flex-wrap gap-2.5">
+            <a
+              href="#ideas-h"
+              className="inline-flex min-h-11 items-center rounded-full bg-lagoon px-5 font-bold text-white no-underline hover:opacity-90"
+            >
+              Get ideas for this day
+            </a>
+            {!addingPlace && (
+              <button
+                type="button"
+                onClick={() => setAddingPlace(true)}
+                className="min-h-11 rounded-full border border-link px-5 font-bold text-link hover:bg-lagoon-tint"
+              >
+                Add a stop
+              </button>
+            )}
+          </div>
+        </div>
+        {addingPlace && addSection}
         {startSection}
-        <p className="text-ink-muted">
-          Nothing planned yet. Add places from the suggestions below, or add a
-          specific place.
-        </p>
-        {addSection}
       </div>
     );
   }
@@ -405,6 +430,23 @@ export default function DayPlanner({
 
   return (
     <div className="space-y-5">
+      {/* Map on top, as in the design */}
+      {isDesktop && (
+        <div className="space-y-2 print:hidden">
+          <div className="flex justify-end">
+            <button
+              type="button"
+              onClick={toggleMap}
+              aria-expanded={mapVisible}
+              className={btn(mapVisible)}
+            >
+              {mapVisible ? "Hide map" : "Show map"}
+            </button>
+          </div>
+          {mapVisible && <div className="h-[22rem] 2xl:h-[26rem] [&>div]:rounded-md">{map}</div>}
+        </div>
+      )}
+
       {/* Controls */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 print:hidden">
         <div className="flex items-center gap-2">
@@ -449,7 +491,7 @@ export default function DayPlanner({
               <button
                 type="button"
                 onClick={undoShortest}
-                className="text-white underline underline-offset-2 hover:no-underline"
+                className="font-semibold text-link underline"
               >
                 Undo
               </button>
@@ -508,7 +550,7 @@ export default function DayPlanner({
             {spend.priced > 0 ? (
               <>
                 Estimated spend:{" "}
-                <span className="font-semibold text-white">
+                <span className="font-semibold text-ink">
                   {spend.high === 0 ? "free" : `~$${spend.low}–$${spend.high}`}
                 </span>{" "}
                 per person
@@ -587,9 +629,9 @@ export default function DayPlanner({
         </div>
       )}
 
-      <div className="max-w-xl print:hidden">{startSection}</div>
+      <div className="print:hidden">{startSection}</div>
 
-      {/* Morning | Afternoon | Evening */}
+      {/* The day as one list */}
       <DayPlan
         plan={ordered}
         onChange={handleChange}
@@ -609,23 +651,8 @@ export default function DayPlanner({
         onMoveToDay={onMoveToDay}
       />
 
-      <div className="max-w-xl print:hidden">{addSection}</div>
+      <div className="print:hidden">{addSection}</div>
 
-      {isDesktop && (
-        <div className="space-y-2 print:hidden">
-          <div className="flex justify-end">
-            <button
-              type="button"
-              onClick={toggleMap}
-              aria-expanded={mapVisible}
-              className={btn(mapVisible)}
-            >
-              {mapVisible ? "Hide map" : "Show map"}
-            </button>
-          </div>
-          {mapVisible && <div className="h-[30rem] 2xl:h-[36rem]">{map}</div>}
-        </div>
-      )}
       {!isDesktop && mapOpen && (
             <div
               className="fixed inset-0 z-[60] flex flex-col bg-paper"

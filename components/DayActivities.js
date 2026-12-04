@@ -451,6 +451,8 @@ export default function DayActivities({
   plannerProps = {}, // passed straight through to the day planner
   profile,
   onSaveProfile,
+  planTitle = "Your plan for this day",
+  aside = null, // trip essentials shown beside the plan, as in the design
 }) {
   const [step, setStep] = useState(0);
   const [editingPreferences, setEditingPreferences] = useState(!profile);
@@ -631,19 +633,9 @@ export default function DayActivities({
     }`;
 
   return (
-    <div className="space-y-10">
-      {!editingPreferences && profile && (
-        <div className="flex justify-end print:hidden">
-          <button
-            type="button"
-            onClick={openPreferencesEditor}
-            className="min-h-11 rounded-full border border-link px-5 font-bold text-link hover:bg-lagoon-tint"
-          >
-            Change preferences
-          </button>
-        </div>
-      )}
-
+    <div className="space-y-14">
+      <div className="flex flex-wrap items-start gap-8">
+      <div className="min-w-0 flex-[999_1_560px]">
       {editingPreferences && (
         <section aria-labelledby="style-h" className="space-y-5 rounded-md bg-ink-surface p-6 text-[#F1F4F2]">
           <div className="flex items-center justify-between">
@@ -790,10 +782,13 @@ export default function DayActivities({
       {!editingPreferences && profile && (
         <>
           <section aria-labelledby="plan-h">
-            <div className="mb-4 flex flex-wrap items-center gap-4">
-              <h2 id="plan-h" className="font-display text-[40px] font-extrabold leading-tight">
-                Your plan for this day
+            <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3">
+              <h2 id="plan-h" className="mr-auto font-display text-[40px] font-extrabold leading-tight">
+                {planTitle}
               </h2>
+              <a href="#ideas-h" className="font-semibold text-link print:hidden">
+                Add activities
+              </a>
               {beforeAutoPlan ? (
                 <span className="text-ink-muted">
                   Filled in your day.{" "}
@@ -832,8 +827,20 @@ export default function DayActivities({
               {...plannerProps}
             />
           </section>
+        </>
+      )}
+      </div>
 
-          <section aria-labelledby="ideas-h" className="space-y-8 print:hidden">
+      {aside && (
+        <aside aria-label="Trip essentials" className="flex min-w-0 flex-[1_1_320px] flex-col gap-5 print:hidden">
+          {aside}
+        </aside>
+      )}
+      </div>
+
+      {!editingPreferences && profile && (
+        <>
+          <section aria-labelledby="ideas-h" className="scroll-mt-6 space-y-8 print:hidden">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
                 <h2 id="ideas-h" className="font-display text-[40px] font-extrabold leading-tight">
@@ -843,6 +850,14 @@ export default function DayActivities({
                   Matched to your trip style, open at the time you pick.
                 </p>
               </div>
+              <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                onClick={openPreferencesEditor}
+                className="min-h-11 rounded-full border border-link px-5 font-bold text-link hover:bg-lagoon-tint"
+              >
+                Change trip style
+              </button>
               <label className="flex items-center gap-2 text-sm font-semibold">
                 Time of day
                 <select
@@ -857,6 +872,7 @@ export default function DayActivities({
                   ))}
                 </select>
               </label>
+              </div>
             </div>
 
             {rainy && !placesLoading && (

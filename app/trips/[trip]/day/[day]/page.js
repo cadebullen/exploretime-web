@@ -7,6 +7,7 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import GoodToKnow from "@/components/GoodToKnow";
 import CurrencyCard from "@/components/CurrencyCard";
+import { GettingAroundCard, BeautyNearbyCard } from "@/components/PlaceholderCards";
 import WeatherIcon from "@/components/WeatherIcon";
 import EditTripModal from "@/components/EditTripModal";
 import { countryFor } from "@/lib/countries";
@@ -355,6 +356,67 @@ export default function DayDetailsPage() {
         ? "bg-marigold-tint"
         : "bg-paper";
 
+  const asideCards = (
+    <>
+      <GoodToKnow destination={trip.destination} timezone={dayWeather?.timezone} variant="ink" />
+
+      <div className="rounded-md border border-line bg-surface p-[22px]">
+        <h2 className="mb-3.5 text-lg font-bold">
+          Weather in {city} on {weekday}{" "}
+          <span className="text-sm font-normal text-ink-muted">°{unit}</span>
+        </h2>
+        {dayWeather === undefined ? (
+          <p className="text-ink-muted">Loading the weather…</p>
+        ) : dayWeather?.blocks ? (
+          <div className="grid grid-cols-3 gap-2.5 text-center">
+            {["Morning", "Afternoon", "Evening"].map((b) => {
+              const w = dayWeather.blocks[b];
+              return (
+                <div key={b} className={`rounded-sm px-1.5 py-3 ${tileTone(w?.condition)}`}>
+                  <p className="text-sm text-ink-muted">{b}</p>
+                  <div className="mt-1 flex justify-center">
+                    <WeatherIcon condition={w?.condition} size={24} />
+                  </div>
+                  <p className="font-display text-[34px] font-extrabold leading-tight">
+                    {formatTemp(w?.temp, unit)}
+                  </p>
+                  <p className="text-[13px]">{w?.condition}</p>
+                  {w?.rainChance >= 20 && (
+                    <p className="text-[13px] text-ink-muted">{w.rainChance}% rain</p>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        ) : dayWeather ? (
+          <div className={`flex items-center gap-4 rounded-sm px-4 py-3 ${tileTone(dayWeather.condition)}`}>
+            <WeatherIcon condition={dayWeather.condition} size={36} />
+            <div>
+              <p className="font-display text-[34px] font-extrabold leading-tight">
+                {formatTemp(dayWeather.max, unit)}{" "}
+                <span className="text-2xl text-ink-muted">{formatTemp(dayWeather.min, unit)}</span>
+              </p>
+              <p className="text-[13px]">{dayWeather.condition}</p>
+            </div>
+          </div>
+        ) : (
+          <p className="text-ink-muted">The weather isn&apos;t available right now.</p>
+        )}
+        {dayWeather?.kind === "typical" && (
+          <p className="mt-3 text-sm text-ink-muted">
+            Typical for {selectedDay.date.toLocaleDateString("en-US", { month: "long", day: "numeric" })}, from the
+            last {dayWeather.years} years. It rained on {dayWeather.rainyYears} of
+            them. The forecast appears about two weeks before.
+          </p>
+        )}
+      </div>
+
+      <CurrencyCard destination={trip.destination} />
+      <GettingAroundCard />
+      <BeautyNearbyCard />
+    </>
+  );
+
   return (
     <div className="flex min-h-screen flex-col bg-paper font-sans text-ink">
       <div className="print:hidden">
@@ -416,71 +478,7 @@ export default function DayDetailsPage() {
         </div>
       </div>
 
-      <main className="mx-auto w-full max-w-[1280px] space-y-10 px-8 pb-20 pt-10">
-        <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 className="font-display text-[40px] font-extrabold leading-tight">
-            {selectedDay.label}, {weekday}
-          </h2>
-        </div>
-
-        {/* At a glance */}
-        <div className="grid grid-cols-[repeat(auto-fit,minmax(300px,1fr))] gap-5 print:hidden">
-          <GoodToKnow destination={trip.destination} timezone={dayWeather?.timezone} variant="ink" />
-
-          <div className="rounded-md border border-line bg-surface p-[22px]">
-            <h2 className="mb-3.5 text-lg font-bold">
-              Weather in {city} on {weekday}{" "}
-              <span className="text-sm font-normal text-ink-muted">°{unit}</span>
-            </h2>
-            {dayWeather === undefined ? (
-              <p className="text-ink-muted">Loading the weather…</p>
-            ) : dayWeather?.blocks ? (
-              <div className="grid grid-cols-3 gap-2.5 text-center">
-                {["Morning", "Afternoon", "Evening"].map((b) => {
-                  const w = dayWeather.blocks[b];
-                  return (
-                    <div key={b} className={`rounded-sm px-1.5 py-3 ${tileTone(w?.condition)}`}>
-                      <p className="text-sm text-ink-muted">{b}</p>
-                      <div className="mt-1 flex justify-center">
-                        <WeatherIcon condition={w?.condition} size={24} />
-                      </div>
-                      <p className="font-display text-[34px] font-extrabold leading-tight">
-                        {formatTemp(w?.temp, unit)}
-                      </p>
-                      <p className="text-[13px]">{w?.condition}</p>
-                      {w?.rainChance >= 20 && (
-                        <p className="text-[13px] text-ink-muted">{w.rainChance}% rain</p>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            ) : dayWeather ? (
-              <div className={`flex items-center gap-4 rounded-sm px-4 py-3 ${tileTone(dayWeather.condition)}`}>
-                <WeatherIcon condition={dayWeather.condition} size={36} />
-                <div>
-                  <p className="font-display text-[34px] font-extrabold leading-tight">
-                    {formatTemp(dayWeather.max, unit)}{" "}
-                    <span className="text-2xl text-ink-muted">{formatTemp(dayWeather.min, unit)}</span>
-                  </p>
-                  <p className="text-[13px]">{dayWeather.condition}</p>
-                </div>
-              </div>
-            ) : (
-              <p className="text-ink-muted">The weather isn&apos;t available right now.</p>
-            )}
-            {dayWeather?.kind === "typical" && (
-              <p className="mt-3 text-sm text-ink-muted">
-                Typical for {selectedDay.date.toLocaleDateString("en-US", { month: "long", day: "numeric" })}, from the
-                last {dayWeather.years} years. It rained on {dayWeather.rainyYears} of
-                them. The forecast appears about two weeks before.
-              </p>
-            )}
-          </div>
-
-          <CurrencyCard destination={trip.destination} />
-        </div>
-
+      <main className="mx-auto w-full max-w-[1280px] px-8 pb-20 pt-10">
         <DayActivities
           places={places}
           placesLoading={placesLoading}
@@ -512,6 +510,8 @@ export default function DayDetailsPage() {
           }}
           profile={profile}
           onSaveProfile={handleSaveProfile}
+          planTitle={`${selectedDay.label}, ${weekday}`}
+          aside={asideCards}
         />
       </main>
 

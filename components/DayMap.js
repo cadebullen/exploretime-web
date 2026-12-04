@@ -115,6 +115,7 @@ export default function DayMap({
           center: { lat: 0, lng: 0 },
           zoom: 2,
           mapId: MAP_ID,
+          // Read once: DayPlanner remounts the map when the theme changes.
           colorScheme:
             document.documentElement.getAttribute("data-theme") === "dark"
               ? maps.ColorScheme?.DARK ?? "DARK"
