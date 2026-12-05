@@ -249,3 +249,11 @@ body {
     --rdp-day_button-height: 38px;
   }
 }
+
+/* Tab rows that scroll sideways on small screens, without a scrollbar. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}

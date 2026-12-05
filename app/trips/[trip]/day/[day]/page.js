@@ -443,7 +443,7 @@ export default function DayDetailsPage() {
           </div>
 
           {/* Day tabs */}
-          <nav aria-label="Days of this trip" className="mt-8 flex gap-1 overflow-x-auto print:hidden">
+          <nav aria-label="Days of this trip" className="no-scrollbar mt-8 flex gap-1 overflow-x-auto print:hidden">
             {days.map((d, i) => {
               const n = i + 1;
               const active = n === dayNumber;

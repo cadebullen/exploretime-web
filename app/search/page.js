@@ -71,7 +71,7 @@ function Search() {
       </h1>
 
       {term.trim() && (
-        <div role="tablist" className="mt-5 flex gap-1 overflow-x-auto border-b border-line">
+        <div role="tablist" className="mt-5 no-scrollbar flex gap-1 overflow-x-auto border-b border-line">
           {TABS.map((t) => (
             <button
               key={t}

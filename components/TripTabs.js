@@ -16,7 +16,7 @@ export const TRIP_SECTIONS = [
 
 export default function TripTabs({ trip, current }) {
   return (
-    <nav aria-label="Trip sections" className="flex gap-0 overflow-x-auto print:hidden">
+    <nav aria-label="Trip sections" className="no-scrollbar flex gap-0 overflow-x-auto print:hidden">
       {TRIP_SECTIONS.map(([key, label]) => {
         const on = key === current;
         return (

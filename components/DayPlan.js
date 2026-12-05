@@ -177,7 +177,7 @@ export default function DayPlan({
                         e.stopPropagation();
                         handleDrop(block, p.id);
                       }}
-                      className={`relative grid grid-cols-[28px_32px_minmax(0,1fr)_44px] items-start gap-3 border-b border-line py-[18px] transition-colors sm:grid-cols-[28px_72px_32px_minmax(0,1fr)_auto_44px] sm:gap-3.5 ${
+                      className={`relative grid grid-cols-[32px_minmax(0,1fr)_44px] items-start gap-3 border-b border-line py-[18px] transition-colors sm:grid-cols-[28px_72px_32px_minmax(0,1fr)_auto_44px] sm:gap-3.5 ${
                         draggingId === p.id
                           ? "opacity-40"
                           : dropTarget === p.id
@@ -188,7 +188,7 @@ export default function DayPlan({
                       }`}
                     >
                       <span
-                        className="flex h-11 w-7 cursor-grab items-center justify-center text-ink-muted hover:text-ink active:cursor-grabbing"
+                        className="hidden h-11 w-7 cursor-grab items-center justify-center text-ink-muted hover:text-ink active:cursor-grabbing sm:flex"
                         title="Drag to reorder"
                         aria-hidden="true"
                       >
@@ -378,7 +378,7 @@ export default function DayPlan({
 
                     {leg && (
                       <div
-                        className={`flex flex-wrap items-center gap-2 border-b border-line py-1.5 pl-[44px] text-sm sm:pl-[102px] ${
+                        className={`flex flex-wrap items-center gap-2 border-b border-line py-1.5 pl-[44px] text-sm sm:pl-[128px] ${
                           leg.far ? "text-marigold-ink" : "text-ink-muted"
                         }`}
                       >
