@@ -1,5 +1,6 @@
 "use client";
 
+import { cachedJson, TTL } from "@/lib/apiCache";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import DayPlan from "@/components/DayPlan";
 import { useTheme } from "@/lib/useTheme";
@@ -130,10 +131,10 @@ export default function DayPlanner({
     }
     let cancelled = false;
     setRouteError(null);
-    fetch("/api/route", {
+    cachedJson("/api/route", {
+      ttl: TTL.long,
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
+      body: {
         stops: stops.map((p) => p.location),
         mode,
         legModes: Object.fromEntries(
@@ -145,9 +146,8 @@ export default function DayPlanner({
         departures: Object.fromEntries(
           stops.slice(0, -1).map((p, i) => [i, departureFor(p)]),
         ),
-      }),
+      },
     })
-      .then((r) => r.json())
       .then((d) => {
         if (cancelled) return;
         if (d.error) {

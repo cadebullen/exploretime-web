@@ -1,5 +1,6 @@
 "use client";
 
+import { cachedJson, TTL } from "@/lib/apiCache";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import PageShell from "@/components/PageShell";
@@ -53,8 +54,7 @@ export default function RecommendationsPage() {
     const params = new URLSearchParams({ city: trip.destination, interests: interestsKey });
     if (trip.placeId) params.set("placeId", trip.placeId);
     setStatus("loading");
-    fetch(`/api/recommendations?${params}`)
-      .then((r) => r.json())
+    cachedJson(`/api/recommendations?${params}`, { ttl: TTL.long })
       .then((d) => {
         if (cancelled) return;
         if (d.error) throw new Error(d.error);

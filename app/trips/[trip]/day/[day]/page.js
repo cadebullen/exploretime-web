@@ -1,5 +1,6 @@
 "use client";
 
+import { cachedJson, TTL } from "@/lib/apiCache";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -126,8 +127,7 @@ export default function DayDetailsPage() {
     setDayWeather(undefined);
     const params = new URLSearchParams({ date: dayKey(selectedDay.date) });
     if (trip.placeId) params.set("placeId", trip.placeId);
-    fetch(`/api/day-weather?${params}`)
-      .then((r) => r.json())
+    cachedJson(`/api/day-weather?${params}`, { ttl: TTL.long })
       .then((d) => !cancelled && setDayWeather(d.error ? null : d))
       .catch(() => !cancelled && setDayWeather(null));
     return () => {
@@ -148,8 +148,7 @@ export default function DayDetailsPage() {
 
     setPlacesLoading(true);
     setPlacesError(null);
-    fetch(`/api/recommendations?${params}`)
-      .then((r) => r.json())
+    cachedJson(`/api/recommendations?${params}`, { ttl: TTL.long })
       .then((d) => {
         if (cancelled) return;
         if (d.error) {
@@ -193,8 +192,7 @@ export default function DayDetailsPage() {
   useEffect(() => {
     if (!missingKey || !trip || !selectedDay) return;
     let cancelled = false;
-    fetch(`/api/place-locations?ids=${encodeURIComponent(missingKey)}`)
-      .then((r) => r.json())
+    cachedJson(`/api/place-locations?ids=${encodeURIComponent(missingKey)}`, { ttl: TTL.day })
       .then(({ locations = {} }) => {
         if (cancelled || Object.keys(locations).length === 0) return;
         setSaved((current) => {
@@ -235,8 +233,7 @@ export default function DayDetailsPage() {
     let cancelled = false;
     Promise.all(
       needsDetailsKey.split(",").map((id) =>
-        fetch(`/api/place-details?id=${encodeURIComponent(id)}`)
-          .then((r) => r.json())
+        cachedJson(`/api/place-details?id=${encodeURIComponent(id)}`, { ttl: TTL.day })
           .then((d) => [id, d.place ?? null])
           .catch(() => [id, null]),
       ),

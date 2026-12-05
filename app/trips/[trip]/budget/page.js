@@ -1,5 +1,6 @@
 "use client";
 
+import { cachedJson, TTL } from "@/lib/apiCache";
 import { useEffect, useMemo, useState } from "react";
 import TripShell from "@/components/TripShell";
 import { PlaceholderTag } from "@/components/Placeholder";
@@ -35,8 +36,7 @@ function Budget({ trip, days }) {
 
   useEffect(() => {
     if (local === home) return;
-    fetch(`/api/currency?from=${local}&to=${home}`)
-      .then((r) => r.json())
+    cachedJson(`/api/currency?from=${local}&to=${home}`, { ttl: TTL.medium })
       .then((d) => d.rate && setRate(d.rate))
       .catch(() => {});
   }, [local, home]);

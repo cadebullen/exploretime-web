@@ -10,7 +10,8 @@
     "test": "npm run test:app && npm run test:api",
     "test:app": "node --import ./tests/setup/register.mjs --test \"tests/*.test.mjs\"",
     "test:api": "vitest run",
-    "test:db": "node supabase/tests/rls.mjs"
+    "test:db": "node supabase/tests/rls.mjs",
+    "preview": "next build && next start"
   },
   "dependencies": {
     "next": "16.2.7",

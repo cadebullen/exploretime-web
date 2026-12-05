@@ -1,5 +1,6 @@
 "use client";
 
+import { cachedJson, TTL } from "@/lib/apiCache";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -78,8 +79,7 @@ export default function HomePage() {
       end: dayKey(tripDays[tripDays.length - 1].date),
     });
     if (t.placeId) twParams.set("placeId", t.placeId);
-    fetch(`/api/trip-weather?${twParams}`)
-      .then((r) => r.json())
+    cachedJson(`/api/trip-weather?${twParams}`, { ttl: TTL.long })
       .then((d) => current() && setTripWeather(d.error ? null : d))
       .catch(() => current() && setTripWeather(null));
 
@@ -88,8 +88,7 @@ export default function HomePage() {
     const weatherParams = new URLSearchParams({ city: getCityName(t.destination) });
     if (t.placeId) weatherParams.set("placeId", t.placeId);
     setWeather(null);
-    fetch(`/api/weather?${weatherParams}`)
-      .then((r) => r.json())
+    cachedJson(`/api/weather?${weatherParams}`, { ttl: TTL.short })
       .then((d) => {
         if (current() && d.temp !== undefined) setWeather(d);
       })
@@ -104,8 +103,7 @@ export default function HomePage() {
         const first = dayKey(new Date(t.startDate));
         const params = new URLSearchParams({ start: first, end: first });
         if (t.placeId) params.set("placeId", t.placeId);
-        fetch(`/api/trip-weather?${params}`)
-          .then((r) => r.json())
+        cachedJson(`/api/trip-weather?${params}`, { ttl: TTL.long })
           .then((d) => {
             const w = d.days?.[0];
             if (w) setCardWeather((c) => ({ ...c, [t.id]: w }));

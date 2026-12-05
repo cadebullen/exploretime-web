@@ -41,5 +41,6 @@ globalThis.localStorage = new Proxy(storage, {
     return typeof v === "function" ? v.bind(t) : v;
   },
 });
+globalThis.sessionStorage = new MemoryStorage();
 globalThis.window = globalThis;
 globalThis.dispatchEvent ??= () => true;

@@ -46,3 +46,20 @@ packages). They cover the app's logic: dates and date ranges, opening hours,
 the day timeline, plan ordering and shortest routes, calendar and Google Maps
 export, trip storage and addresses, trip style answers, budget math, trip
 files, and the currency API (with the rates service mocked).
+
+## Running it fast
+
+`npm run dev` compiles each page the first time you open it, so first visits
+can take several seconds. To use the app at full speed, build it once and run
+the built version:
+
+```
+npm run preview
+```
+
+That runs `next build` and then `next start` on http://localhost:3000. Run it
+again after pulling new code.
+
+API answers are cached in two places so repeat visits don't wait on Google
+again: on the server in memory (place searches, coordinates and route legs,
+for a few hours) and in the browser tab (weather, ideas, routes, rates).

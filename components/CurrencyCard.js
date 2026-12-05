@@ -1,5 +1,6 @@
 "use client";
 
+import { cachedJson, TTL } from "@/lib/apiCache";
 import { useEffect, useState } from "react";
 import { getCurrencyForCity } from "@/lib/utils";
 import { countryFor, currencyName, CURRENCY_CODES } from "@/lib/countries";
@@ -30,8 +31,7 @@ export default function CurrencyCard({ destination, defaultFrom = null, onRate }
     }
     let cancelled = false;
     setLoading(true);
-    fetch(`/api/currency?from=${from}&to=${to}`)
-      .then((r) => r.json())
+    cachedJson(`/api/currency?from=${from}&to=${to}`, { ttl: TTL.medium })
       .then((d) => {
         if (cancelled) return;
         if (d.rate) {

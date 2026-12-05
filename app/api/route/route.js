@@ -11,9 +11,11 @@
 // where there's no transit) for longer ones. Uses the Google Routes API.
 
 import { apiError, isLat, isLng, missingEnv, rateLimit } from "@/lib/api";
+import { memo } from "@/lib/serverCache";
 
 const MODES = ["BEST", "WALK", "TRANSIT", "DRIVE"];
 const MAX_STOPS = 27;
+const HOUR = 3600 * 1000;
 const BEST_WALK_LIMIT_SEC = 20 * 60;
 
 const point = ({ lat, lng }) => ({
@@ -42,6 +44,10 @@ async function computeRoutes(body, fieldMask) {
 
 // Walking legs for the whole day in one request.
 async function walkAll(stops) {
+  return memo(`walk:${JSON.stringify(stops)}`, 6 * HOUR, () => walkAllUncached(stops));
+}
+
+async function walkAllUncached(stops) {
   const route = await computeRoutes(
     {
       origin: point(stops[0]),
@@ -61,6 +67,14 @@ async function walkAll(stops) {
 
 // One leg by transit or car. Returns null when there's no such route.
 async function singleLeg(from, to, mode, departure) {
+  // Transit times depend on the hour you leave, so that's part of the key.
+  const hour = mode === "TRANSIT" && departure ? departure.slice(0, 13) : "";
+  return memo(`leg:${mode}:${from.lat},${from.lng}:${to.lat},${to.lng}:${hour}`, 6 * HOUR, () =>
+    singleLegUncached(from, to, mode, departure),
+  );
+}
+
+async function singleLegUncached(from, to, mode, departure) {
   const body = { origin: point(from), destination: point(to), travelMode: mode };
   if (mode === "DRIVE") body.routingPreference = "TRAFFIC_UNAWARE";
   if (mode === "TRANSIT" && typeof departure === "string" && new Date(departure) > new Date()) {
@@ -141,11 +155,14 @@ export async function POST(request) {
         if (m === "WALK") return walk ?? (await singleLeg(from, to, "WALK"));
         if (m === "BEST") {
           if (walk && walk.durationSec <= BEST_WALK_LIMIT_SEC) return { ...walk, auto: true };
-          const transit = await singleLeg(from, to, "TRANSIT", departures[i]);
+          // Ask for transit and driving at the same time instead of one after the other.
+          const [transit, drive] = await Promise.all([
+            singleLeg(from, to, "TRANSIT", departures[i]),
+            singleLeg(from, to, "DRIVE"),
+          ]);
           if (transit && (!walk || transit.durationSec < walk.durationSec)) {
             return { ...transit, auto: true };
           }
-          const drive = await singleLeg(from, to, "DRIVE");
           return { ...(drive ?? walk), auto: true };
         }
         return (

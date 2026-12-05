@@ -1,5 +1,6 @@
 "use client";
 
+import { cachedJson, TTL } from "@/lib/apiCache";
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
@@ -48,8 +49,7 @@ export default function ExplorePage() {
     setTrips(list);
     const ids = [...new Set(list.map((t) => t.placeId).filter(Boolean))];
     if (ids.length) {
-      fetch(`/api/place-locations?ids=${ids.map(encodeURIComponent).join(",")}`)
-        .then((r) => r.json())
+      cachedJson(`/api/place-locations?ids=${ids.map(encodeURIComponent).join(",")}`, { ttl: TTL.day })
         .then((d) => setCoords(d.locations ?? {}))
         .catch(() => {});
     }
