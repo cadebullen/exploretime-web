@@ -1,5 +1,7 @@
-import AuthPage from "@/components/AuthPage";
+import { renderAuthPage } from "../login/authEntry";
 
-export default function SignupPage() {
-  return <AuthPage mode="signup" />;
+export const metadata = { title: "Create an account · ExploreTime" };
+
+export default function SignupPage({ searchParams }) {
+  return renderAuthPage("signup", searchParams);
 }

@@ -4,9 +4,10 @@ import Footer from "@/components/Footer";
 import { PlaceholderTag } from "@/components/Placeholder";
 import { btnPrimary, btnQuiet, input, label } from "@/lib/ui";
 
-// PLACEHOLDER: log in and create account, from the design. Accounts aren't
-// built yet, so the forms are disabled and trips stay in this browser.
-export default function AuthPage({ mode }) {
+// Log in and create account, from the design. Pass the working sign-in form
+// as `children` (app/login/LoginForm.js). Without it (Supabase not set up),
+// the disabled placeholder form is shown and trips stay in this browser.
+export default function AuthPage({ mode, children }) {
   const signup = mode === "signup";
   const fields = signup
     ? [["Your name", "text"], ["Email", "email"], ["Password", "password"]]
@@ -31,22 +32,36 @@ export default function AuthPage({ mode }) {
           )}
         </section>
         <section className="flex-[1_1_420px] bg-surface p-6 sm:p-10">
-          <PlaceholderTag className="mb-4">Accounts are coming later</PlaceholderTag>
-          <h1 className="font-display text-[clamp(36px,5.5vw,48px)] font-extrabold leading-none">{signup ? "Create an account" : "Log in"}</h1>
-          <p className="mt-3 text-ink-muted">
-            For now your trips are saved in this browser, no account needed.
-          </p>
-          <form className="mt-6 space-y-4" aria-disabled="true">
-            {fields.map(([l, type]) => (
-              <div key={l} className="flex flex-col gap-1.5">
-                <label className={label}>{l}</label>
-                <input type={type} disabled className={`${input} opacity-60`} />
-              </div>
-            ))}
-            <button type="button" disabled className={`${btnPrimary} w-full`}>{signup ? "Create account" : "Log in"}</button>
-            <button type="button" disabled className={`${btnQuiet} w-full`}>Continue with Google</button>
-            <button type="button" disabled className={`${btnQuiet} w-full`}>Continue with Apple</button>
-          </form>
+          {children ? (
+            <>
+              <h1 className="font-display text-[clamp(36px,5.5vw,48px)] font-extrabold leading-none">{signup ? "Create an account" : "Log in"}</h1>
+              <p className="mt-3 text-ink-muted">
+                {signup
+                  ? "Pick how you'd like to sign in. No password needed."
+                  : "Use the same option you signed up with."}
+              </p>
+              {children}
+            </>
+          ) : (
+            <>
+            <PlaceholderTag className="mb-4">Accounts are coming later</PlaceholderTag>
+            <h1 className="font-display text-[clamp(36px,5.5vw,48px)] font-extrabold leading-none">{signup ? "Create an account" : "Log in"}</h1>
+            <p className="mt-3 text-ink-muted">
+              For now your trips are saved in this browser, no account needed.
+            </p>
+            <form className="mt-6 space-y-4" aria-disabled="true">
+              {fields.map(([l, type]) => (
+                <div key={l} className="flex flex-col gap-1.5">
+                  <label className={label}>{l}</label>
+                  <input type={type} disabled className={`${input} opacity-60`} />
+                </div>
+              ))}
+              <button type="button" disabled className={`${btnPrimary} w-full`}>{signup ? "Create account" : "Log in"}</button>
+              <button type="button" disabled className={`${btnQuiet} w-full`}>Continue with Google</button>
+              <button type="button" disabled className={`${btnQuiet} w-full`}>Continue with Apple</button>
+            </form>
+            </>
+          )}
           <p className="mt-6">
             <Link href="/home" className="font-bold text-link">Keep planning without an account</Link>
           </p>
