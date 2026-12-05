@@ -13,6 +13,7 @@ import {
   setActiveTrip,
   deleteTrip,
   dayPath,
+  tripPath,
   getDayActivities,
   getDayStart,
 } from "@/lib/storage";
@@ -227,6 +228,7 @@ export default function HomePage() {
               onSelect={() => selectTrip(t)}
               onOpen={() => openPlan(t)}
               onEdit={() => setEditing(t)}
+              onRate={() => router.push(tripPath(t, "rate"))}
             />
           ))}
 

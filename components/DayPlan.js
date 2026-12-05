@@ -33,6 +33,7 @@ export default function DayPlan({
   tripDays = [],
   dayNumber = 1,
   onMoveToDay = () => {},
+  reserveHref = null, // (place) => booking page link
 }) {
   const [openDetails, setOpenDetails] = useState(null); // place id
   const [unit] = useTempUnit();
@@ -87,11 +88,10 @@ export default function DayPlan({
 
   // The stop's main action, as in the design: reserve, or directions.
   const action = (p) =>
-    p.category === "Food" && p.reservable && !p.booked && p.website ? (
+    p.category === "Food" && p.reservable && !p.booked && (reserveHref || p.website) ? (
       <a
-        href={p.website}
-        target="_blank"
-        rel="noopener noreferrer"
+        href={reserveHref ? reserveHref(p) : p.website}
+        {...(reserveHref ? {} : { target: "_blank", rel: "noopener noreferrer" })}
         className="inline-flex min-h-11 items-center whitespace-nowrap rounded-full bg-lagoon px-4 font-bold text-white no-underline hover:opacity-90"
       >
         Reserve a table

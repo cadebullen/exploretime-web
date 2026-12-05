@@ -45,6 +45,7 @@ export default function DayPlanner({
   dayNumber = 1,
   onMoveToDay = () => {}, // (place, dayNumber, copy) => void
   tripName = "",
+  reserveHref = null, // (place) => link to the booking page
 }) {
   const ordered = useMemo(() => orderPlan(plan), [plan]);
   const theme = useTheme();
@@ -649,6 +650,7 @@ export default function DayPlanner({
         tripDays={tripDays}
         dayNumber={dayNumber}
         onMoveToDay={onMoveToDay}
+        reserveHref={reserveHref}
       />
 
       <div className="print:hidden">{addSection}</div>

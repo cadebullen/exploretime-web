@@ -40,6 +40,7 @@ export default function HomeTripCard({
   onSelect,
   onOpen,
   onEdit,
+  onRate = null, // past trips: open the rating page
 }) {
   const [unit] = useTempUnit();
   const c = past ? PAST : COLORS[index % COLORS.length];
@@ -101,12 +102,13 @@ export default function HomeTripCard({
           type="button"
           onClick={(e) => {
             e.stopPropagation();
-            onEdit();
+            if (past && onRate) onRate();
+            else onEdit();
           }}
           className="rounded-full px-[18px] py-[11px] font-semibold"
           style={{ border: `1px solid ${c.edge}`, color: c.fg }}
         >
-          Edit
+          {past && onRate ? "Rate trip" : "Edit"}
         </button>
       </div>
     </article>

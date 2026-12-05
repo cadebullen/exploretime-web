@@ -3,13 +3,14 @@
 import { useEffect, useState } from "react";
 import { getCurrencyForCity } from "@/lib/utils";
 import { countryFor, currencyName, CURRENCY_CODES } from "@/lib/countries";
+import { getHomeCurrency } from "@/lib/prefs";
 
 // Currency converter from the design: amount and "from" currency, converted
 // into the destination's currency (which can be changed).
-export default function CurrencyCard({ destination, defaultFrom = "USD", onRate }) {
+export default function CurrencyCard({ destination, defaultFrom = null, onRate }) {
   const local = getCurrencyForCity(destination);
   const country = countryFor(destination);
-  const [from, setFrom] = useState(defaultFrom);
+  const [from, setFrom] = useState(() => defaultFrom ?? getHomeCurrency());
   const [to, setTo] = useState(local);
   const [amount, setAmount] = useState("50");
   const [rate, setRate] = useState(null);

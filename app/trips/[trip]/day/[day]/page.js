@@ -517,6 +517,7 @@ export default function DayDetailsPage() {
             dayNumber,
             onMoveToDay: moveToDay,
             tripName: trip.destination.split(",")[0],
+            reserveHref: (p) => `${tripPath(trip, "reserve")}?day=${dayNumber}&stop=${encodeURIComponent(p.id)}`,
           }}
           profile={profile}
           onSaveProfile={handleSaveProfile}

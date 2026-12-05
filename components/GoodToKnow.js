@@ -5,7 +5,7 @@ import { countryFor, currencyName } from "@/lib/countries";
 // Practical facts for the destination's country, plus local time when the
 // time zone is known. variant "ink" is the design's dark panel; "surface"
 // is a regular card.
-function localTimeFor(timezone) {
+export function localTimeFor(timezone) {
   if (!timezone) return null;
   try {
     const now = new Date();
