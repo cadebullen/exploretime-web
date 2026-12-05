@@ -14,6 +14,7 @@ import TripTabs from "@/components/TripTabs";
 import { countryFor } from "@/lib/countries";
 import DayActivities from "@/components/DayActivities";
 import { getDaysArray, dayKey } from "@/lib/utils";
+import { placeToStop } from "@/lib/tripPlan";
 import { formatTemp, useTempUnit } from "@/lib/units";
 import {
   findTripBySlug,
@@ -176,23 +177,7 @@ export default function DayDetailsPage() {
       ? saved.filter((p) => p.id !== place.id)
       : [
           ...saved,
-          {
-            id: place.id,
-            name: place.name,
-            address: place.address,
-            category: place.category,
-            timeBlock: place.timeBlock,
-            rating: place.rating,
-            priceLevel: place.priceLevel,
-            photoName: place.photoName ?? null,
-            photoRef: place.photoRef ?? null,
-            hours: place.hours ?? null,
-            location: place.location ?? null,
-            website: place.website ?? null,
-            phone: place.phone ?? null,
-            phoneIntl: place.phoneIntl ?? null,
-            mapsUrl: place.mapsUrl,
-          },
+          placeToStop(place),
         ];
 
     setSaved(next);

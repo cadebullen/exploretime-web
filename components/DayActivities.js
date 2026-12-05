@@ -95,7 +95,7 @@ function rainLikely(dayWeather, block) {
   return (dayWeather.rainChance ?? 0) >= 60;
 }
 
-function scorePlace(place, profile) {
+export function scorePlace(place, profile) {
   let score = 0;
 
   // Found by a search for one of the user's interests
@@ -140,7 +140,7 @@ function placesForDay(ranked, dayIndex, refreshes = 0) {
   );
 }
 
-function PlaceCard({ place, date, isSaved, otherDays = [], onToggle }) {
+export function PlaceCard({ place, date, isSaved, otherDays = [], onToggle }) {
   const price = priceLabel(place.priceLevel);
   const hours = date ? hoursLabel(place.hours, date) : null;
   const photoSrc = place.photoName

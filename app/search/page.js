@@ -1,0 +1,107 @@
+"use client";
+
+import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import PageShell from "@/components/PageShell";
+import { getTrips, getTripData, dayPath, tripPath } from "@/lib/storage";
+import { allStops, shortDate } from "@/lib/tripPlan";
+import { btnInk, h1, input } from "@/lib/ui";
+
+const TABS = ["All", "Trips", "Places", "Notes"];
+
+// The design's search results, over what's saved in this browser: your
+// trips, the places in your plans, and your notes and tips.
+export default function SearchPage() {
+  const router = useRouter();
+  const [q, setQ] = useState("");
+  const [term, setTerm] = useState("");
+  const [tab, setTab] = useState("All");
+  const [index, setIndex] = useState([]);
+
+  useEffect(() => {
+    const initial = new URLSearchParams(window.location.search).get("q") ?? "";
+    setQ(initial);
+    setTerm(initial);
+    const items = [];
+    for (const t of getTrips()) {
+      const city = t.destination.split(",")[0];
+      items.push({ group: "Trips", title: t.destination, meta: `${new Date(t.startDate).toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}`, href: dayPath(t, 1) });
+      for (const { day, stop } of allStops(t)) {
+        items.push({ group: "Places", title: stop.name, meta: `${city}, ${day.label} (${shortDate(day.date)}). ${stop.address ?? ""}`, href: dayPath(t, day.n), text: stop.note ?? "" });
+      }
+      for (const tip of getTripData(t, "tips", [])) {
+        items.push({ group: "Notes", title: tip.text, meta: `${city} tip, ${tip.topic}`, href: tripPath(t, "essentials") });
+      }
+    }
+    setIndex(items);
+  }, []);
+
+  const results = useMemo(() => {
+    const s = term.trim().toLowerCase();
+    if (!s) return [];
+    return index.filter((it) => `${it.title} ${it.meta} ${it.text ?? ""}`.toLowerCase().includes(s));
+  }, [index, term]);
+  const shown = tab === "All" ? results : results.filter((r) => r.group === tab);
+  const groups = TABS.slice(1).map((g) => [g, shown.filter((r) => r.group === g)]).filter(([, l]) => l.length);
+
+  return (
+    <PageShell width="max-w-[1000px]">
+      <form
+        role="search"
+        aria-label="Search your trips"
+        onSubmit={(e) => {
+          e.preventDefault();
+          setTerm(q);
+          router.replace(`/search?q=${encodeURIComponent(q.trim())}`);
+        }}
+        className="flex gap-2"
+      >
+        <label htmlFor="sq" className="sr-only">Search</label>
+        <input id="sq" type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Trips, places, notes" className={`${input} text-lg`} />
+        <button type="submit" className={btnInk}>Search</button>
+      </form>
+
+      <h1 className={`${h1} mt-8`}>
+        {term.trim() ? `${results.length} result${results.length === 1 ? "" : "s"} for “${term.trim()}”` : "Search your trips"}
+      </h1>
+
+      {term.trim() && (
+        <div role="tablist" className="mt-5 flex gap-1 border-b border-line">
+          {TABS.map((t) => (
+            <button
+              key={t}
+              role="tab"
+              aria-selected={tab === t}
+              onClick={() => setTab(t)}
+              className={`min-h-11 px-4 font-semibold ${tab === t ? "text-ink shadow-[inset_0_-3px_0_var(--marigold)]" : "text-ink-muted"}`}
+            >
+              {t} ({t === "All" ? results.length : results.filter((r) => r.group === t).length})
+            </button>
+          ))}
+        </div>
+      )}
+
+      {groups.map(([g, list]) => (
+        <section key={g} className="mt-8">
+          <h2 className="text-xl font-bold">{g}</h2>
+          <ul className="mt-2 border-t border-line">
+            {list.map((it, i) => (
+              <li key={i} className="border-b border-line py-3">
+                <Link href={it.href} className="font-semibold text-link">{it.title}</Link>
+                <p className="text-sm text-ink-muted">{it.meta}</p>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {term.trim() && !results.length && (
+        <p className="mt-6 text-ink-muted">
+          Nothing in your trips matches. Search covers your trips, the places in
+          your plans, and your notes. Searching other travelers&apos; trips needs
+          Community, coming later.
+        </p>
+      )}
+    </PageShell>
+  );
+}

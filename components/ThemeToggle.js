@@ -1,23 +1,11 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useTheme, setTheme } from "@/lib/useTheme";
 
 // Light / dark switch in the header; the choice is remembered.
 export default function ThemeToggle() {
-  const [dark, setDark] = useState(false);
-
-  useEffect(() => {
-    setDark(document.documentElement.getAttribute("data-theme") === "dark");
-  }, []);
-
-  const toggle = () => {
-    const next = dark ? "light" : "dark";
-    document.documentElement.setAttribute("data-theme", next);
-    try {
-      localStorage.setItem("exploretime-theme", next);
-    } catch {}
-    setDark(!dark);
-  };
+  const dark = useTheme() === "dark";
+  const toggle = () => setTheme(dark ? "light" : "dark");
 
   const label = dark ? "Switch to light mode" : "Switch to dark mode";
   return (
