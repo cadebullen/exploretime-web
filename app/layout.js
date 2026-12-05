@@ -1,12 +1,14 @@
-import { Big_Shoulders_Display, Figtree } from "next/font/google";
+import { Big_Shoulders, Figtree } from "next/font/google";
 import "./globals.css";
 
-// Design system fonts: Big Shoulders Display for city names, titles and big
-// numbers; Figtree for everything else.
-const display = Big_Shoulders_Display({
+// Design system fonts: Big Shoulders for city names, titles and big numbers;
+// Figtree for everything else. Google merged Big Shoulders Display into Big
+// Shoulders, which has an optical size axis: large text gets the display cut
+// automatically.
+const display = Big_Shoulders({
   variable: "--font-big-shoulders",
   subsets: ["latin"],
-  weight: ["700", "800", "900"],
+  axes: ["opsz"],
 });
 
 const sans = Figtree({
