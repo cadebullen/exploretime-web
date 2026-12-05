@@ -9,6 +9,10 @@ const display = Big_Shoulders({
   variable: "--font-big-shoulders",
   subsets: ["latin"],
   axes: ["opsz"],
+  // Next.js has no size-matching data for Big Shoulders yet, so skip the
+  // generated fallback (it only warns) and fall back to a narrow system font.
+  adjustFontFallback: false,
+  fallback: ["Arial Narrow", "system-ui", "sans-serif"],
 });
 
 const sans = Figtree({
