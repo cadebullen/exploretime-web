@@ -1,15 +1,23 @@
 "use client";
 
+import { useEffect, useState } from "react";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import TripTabs from "@/components/TripTabs";
 import { useTripPage } from "@/lib/useTripPage";
+import { TRIP_DATA_EVENT } from "@/lib/storage";
 
 // Layout for a trip section page (route, checklist, budget…): the lagoon band
 // with the trip's sections, the city name and a line about the trip, then the
 // page. children may be a function of { trip, days }.
 export default function TripShell({ section, subtitle, children }) {
   const data = useTripPage();
+  const [, setVersion] = useState(0);
+  useEffect(() => {
+    const bump = () => setVersion((v) => v + 1);
+    window.addEventListener(TRIP_DATA_EVENT, bump);
+    return () => window.removeEventListener(TRIP_DATA_EVENT, bump);
+  }, []);
   if (!data) return null;
   const { trip, days } = data;
   const city = trip.destination.split(",")[0];

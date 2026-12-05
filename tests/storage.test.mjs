@@ -98,3 +98,19 @@ test("setActiveTrip switches the active trip", () => {
   assert.equal(getActiveTrip().id, a.id);
   assert.equal(getActiveTrip().id !== b.id, true);
 });
+
+test("saving trip data tells open trip pages to refresh", () => {
+  const t = addTrip(tripFields());
+  let heard = 0;
+  const realDispatch = globalThis.dispatchEvent;
+  globalThis.dispatchEvent = (e) => {
+    if (e.type === "exploretime:tripdata") heard++;
+    return true;
+  };
+  try {
+    saveTripData(t, "travelers", []);
+  } finally {
+    globalThis.dispatchEvent = realDispatch;
+  }
+  assert.equal(heard, 1);
+});
