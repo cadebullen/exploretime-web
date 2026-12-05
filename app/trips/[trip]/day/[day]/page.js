@@ -10,6 +10,7 @@ import CurrencyCard from "@/components/CurrencyCard";
 import { GettingAroundCard, BeautyNearbyCard } from "@/components/PlaceholderCards";
 import WeatherIcon from "@/components/WeatherIcon";
 import EditTripModal from "@/components/EditTripModal";
+import TripTabs from "@/components/TripTabs";
 import { countryFor } from "@/lib/countries";
 import DayActivities from "@/components/DayActivities";
 import { getDaysArray, dayKey } from "@/lib/utils";
@@ -18,6 +19,7 @@ import {
   findTripBySlug,
   setActiveTrip,
   dayPath,
+  tripPath,
   getDayActivities,
   saveDayActivities,
   getTripActivityProfile,
@@ -425,7 +427,9 @@ export default function DayDetailsPage() {
 
       {/* Trip band */}
       <div className="bg-lagoon text-[#F1F4F2]">
-        <div className="mx-auto max-w-[1280px] px-8 pt-9">
+        <div className="mx-auto max-w-[1280px] px-8 pt-2">
+          <TripTabs trip={trip} current="plan" />
+          <div className="h-6" />
           <Link href="/home" className="font-semibold text-on-lagoon-muted no-underline hover:text-[#F1F4F2] print:hidden">
             Back to all trips
           </Link>
@@ -446,6 +450,12 @@ export default function DayDetailsPage() {
               >
                 Edit trip
               </button>
+              <Link
+                href={tripPath(trip, "import-export")}
+                className="inline-flex min-h-11 items-center rounded-full border border-[#9CCFCB] px-[22px] font-semibold text-[#F1F4F2] no-underline hover:bg-white/10"
+              >
+                Import or export
+              </Link>
             </div>
           </div>
 

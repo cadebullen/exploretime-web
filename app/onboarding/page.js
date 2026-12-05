@@ -4,381 +4,228 @@ import { useState, useRef, useCallback, useEffect } from "react";
 import { DayPicker } from "react-day-picker";
 import "react-day-picker/dist/style.css";
 import { useRouter } from "next/navigation";
-import { addTrip, getTrips, setActiveTrip } from "@/lib/storage";
+import Link from "next/link";
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
+import { PlaceholderTag } from "@/components/Placeholder";
+import { addTrip, getTrips, tripPath } from "@/lib/storage";
+import { nextRange } from "@/lib/utils";
 
-import {
-  ACCENT,
-  ACCENT_INK,
-  formatDate as formatShortDate,
-  nextRange,
-} from "@/lib/utils";
-
-const BACKGROUND_IMAGE = "/onboarding_bg.jpg";
-
-function formatDate(date) {
-  if (!date) return "";
-  return date.toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
+function fmt(date) {
+  return date ? date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
 }
 
+// The design's "First visit" screen: a lagoon hero with the start-a-trip form,
+// then community trips (placeholder) and what you get.
 export default function OnboardingPage() {
   const router = useRouter();
-  const [step, setStep] = useState(0); // 0 = destination, 1 = dates
-
-  // Destination
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState([]);
-  const [searching, setSearching] = useState(false);
   const [destination, setDestination] = useState(null); // { name, placeId }
-  const debounceTimer = useRef(null);
-
-  // Dates
   const [range, setRange] = useState({ from: undefined, to: undefined });
+  const [calendarOpen, setCalendarOpen] = useState(false);
+  const [error, setError] = useState("");
+  const [hasTrips, setHasTrips] = useState(false);
+  const debounce = useRef(null);
 
-  // Whether the user already has trips (so they can go back to them)
-  const [trips, setTrips] = useState([]);
-  useEffect(() => {
-    setTrips(getTrips());
-  }, []);
-  const hasTrips = trips.length > 0;
-
-  const handleRangeSelect = (_selected, day) => {
-    setRange((r) => nextRange(r, day));
-  };
+  useEffect(() => setHasTrips(getTrips().length > 0), []);
 
   const fetchSuggestions = useCallback((text) => {
+    clearTimeout(debounce.current);
     if (!text.trim()) {
       setSuggestions([]);
       return;
     }
-    clearTimeout(debounceTimer.current);
-    debounceTimer.current = setTimeout(async () => {
-      setSearching(true);
+    debounce.current = setTimeout(async () => {
       try {
-        const res = await fetch(
-          `/api/places?input=${encodeURIComponent(text)}`,
-        );
+        const res = await fetch(`/api/places?input=${encodeURIComponent(text)}`);
         const data = await res.json();
         setSuggestions(data.predictions ?? []);
       } catch {
         setSuggestions([]);
-      } finally {
-        setSearching(false);
       }
     }, 300);
   }, []);
 
-  const handleQueryChange = (e) => {
-    setQuery(e.target.value);
-    setDestination(null);
-    fetchSuggestions(e.target.value);
-  };
-
-  const handleSelectPlace = (prediction) => {
-    setDestination({
-      name: prediction.description,
-      placeId: prediction.place_id,
-    });
-    setQuery(prediction.description);
-    setSuggestions([]);
-  };
-
-  const handleConfirm = () => {
-    addTrip({
+  const start = (e) => {
+    e.preventDefault();
+    if (!destination) return setError("Pick a destination from the list.");
+    if (!range.from || !range.to) return setError("Pick your first and last day.");
+    const trip = addTrip({
       destination: destination.name,
       placeId: destination.placeId,
       startDate: range.from.toISOString(),
       endDate: range.to.toISOString(),
     });
-    router.push("/home");
+    router.push(tripPath(trip, "setup"));
   };
 
-  const today = new Date();
-  const datesReady = range.from && range.to;
+  const dateLabel = !range.from
+    ? "Pick dates"
+    : !range.to
+      ? `${fmt(range.from)} to …`
+      : `${fmt(range.from)} to ${fmt(range.to)}`;
 
   return (
-    <div className="min-h-screen bg-black text-white relative">
-      {/* Top-right links */}
-      <div className="absolute top-6 right-8 lg:right-20 z-20 flex items-center gap-4 text-sm font-medium">
-        {hasTrips && (
-          <button
-            onClick={() => router.push("/home")}
-            className="text-white/70 hover:text-white px-4 py-2.5 text-sm font-semibold tracking-wide transition-colors"
-          >
-            ← My trips
-          </button>
-        )}
-      </div>
+    <div className="flex min-h-screen flex-col bg-paper font-sans text-ink">
+      <Navbar />
 
-      <div className="min-h-screen bg-black flex">
-        {/* ── Left branding panel (desktop only) ── */}
-        <div className="hidden lg:flex w-96 shrink-0 bg-zinc-950 border-r border-white/10 flex-col justify-between p-12">
-          <div>
-            <div className="flex items-center gap-2.5 mb-16">
-              <span className="text-2xl">🌍</span>
-              <span className="text-xl font-bold text-white">ExploreTime</span>
-            </div>
-            <h2 className="text-4xl font-bold text-white leading-tight mb-4">
-              Plan your trip,
-              <br />
-              day by day.
-            </h2>
-            <p className="text-slate-400 text-sm leading-relaxed">
-              Choose where you&apos;re headed and when, then plan each day with
-              suggested activities, the local weather and currency rates.
-            </p>
-
-          {/* Step indicators */}
-          <div className="space-y-3 mt-10">
-            {["Choose a destination", "Pick your dates"].map((label, i) => (
-              <div
-                key={i}
-                className={`flex items-center gap-3 transition-opacity ${step === i ? "opacity-100" : "opacity-25"}`}
-              >
-                <div
-                  className="w-7 h-7 rounded-full flex items-center justify-center text-xs font-bold shrink-0"
-                  style={{
-                    backgroundColor: step === i ? ACCENT : "transparent",
-                    border:
-                      step === i ? "none" : "1px solid rgba(255,255,255,0.3)",
-                    color: step === i ? ACCENT_INK : "#fff",
-                  }}
-                >
-                  {step > i ? "✓" : i + 1}
-                </div>
-                <span className="text-sm font-medium text-white">{label}</span>
-              </div>
-            ))}
-          </div>
-
-          {hasTrips && (
-            <div className="mt-12">
-              <p className="text-sm font-semibold text-white/60 mb-3">
-                Your trips
-              </p>
-              <ul className="space-y-1">
-                {trips.map((t) => (
-                  <li key={t.id}>
-                    <button
-                      onClick={() => {
-                        setActiveTrip(t.id);
-                        router.push("/home");
-                      }}
-                      className="w-full text-left rounded-lg px-3 py-2 -mx-3 hover:bg-white/5 transition-colors"
-                    >
-                      <span className="block text-sm text-white truncate">
-                        {t.destination.split(",")[0]}
-                      </span>
-                      <span className="block text-xs text-white/40">
-                        {formatShortDate(t.startDate)} to{" "}
-                        {formatShortDate(t.endDate)}
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          )}
-          </div>
-
-          <p className="text-white/45 text-xs leading-relaxed">
-            "The world is a book and those who do not travel read only one
-            page."
-            <br />
-            <span className="text-white/60">— Saint Augustine</span>
+      <section className="bg-lagoon text-[#F1F4F2]">
+        <div className="mx-auto max-w-[1280px] px-8 pb-16 pt-[72px]">
+          <h1 className="max-w-[9ch] font-display text-[clamp(80px,13vw,168px)] font-black uppercase leading-[0.8]">
+            Where to next?
+          </h1>
+          <p className="mt-6 max-w-[46ch] text-xl leading-normal">
+            Add a destination and your dates. You&apos;ll get a day-by-day plan,
+            the forecast, money tips, and ideas that match your style.
           </p>
-        </div>
 
-        {/* ── Right form panel ── */}
-        <div
-          className="flex-1 flex flex-col justify-center px-8 lg:px-20 py-16 bg-cover bg-center bg-no-repeat relative z-10"
-          style={{ backgroundImage: `url(${BACKGROUND_IMAGE})` }}
-        >
-          {/* Subtle base vignette layer over the photo to pull emphasis to center glass sheets */}
-          <div className="absolute inset-0 bg-black/40 backdrop-blur-[1px] z-0" />
-
-          {/* Mobile logo */}
-          <div className="flex items-center gap-2 mb-10 lg:hidden z-10">
-            <span className="text-xl">🌍</span>
-            <span className="text-base font-bold text-white">ExploreTime</span>
-          </div>
-
-          {/* Mobile progress dots */}
-          <div className="flex gap-2 mb-10 lg:hidden z-10">
-            {[0, 1].map((i) => (
-              <div
-                key={i}
-                style={{
-                  width: step === i ? 28 : 8,
-                  height: 8,
-                  borderRadius: 4,
-                  backgroundColor:
-                    step === i ? ACCENT : "rgba(255,255,255,0.2)",
-                  transition: "width 0.2s",
+          <form
+            aria-label="Start a trip"
+            onSubmit={start}
+            className="mt-9 flex max-w-[980px] flex-wrap items-end gap-3.5 rounded-md bg-paper p-[18px] text-ink"
+          >
+            <div className="relative flex flex-[2_1_260px] flex-col gap-1.5">
+              <label htmlFor="sdest" className="text-sm font-semibold">
+                Destination
+              </label>
+              <input
+                id="sdest"
+                type="text"
+                autoComplete="off"
+                placeholder="City or country"
+                value={query}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setDestination(null);
+                  setError("");
+                  fetchSuggestions(e.target.value);
                 }}
+                className="rounded-sm border border-field-border bg-surface px-3.5 py-3 text-lg text-ink placeholder-ink-muted"
               />
-            ))}
-          </div>
+              {suggestions.length > 0 && (
+                <ul className="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-md border border-line bg-surface shadow-pop">
+                  {suggestions.map((s) => (
+                    <li key={s.place_id}>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setDestination({ name: s.description, placeId: s.place_id });
+                          setQuery(s.description);
+                          setSuggestions([]);
+                        }}
+                        className="w-full border-b border-line px-4 py-3 text-left last:border-0 hover:bg-paper"
+                      >
+                        <span className="block font-semibold">{s.structured_formatting?.main_text ?? s.description}</span>
+                        <span className="block text-sm text-ink-muted">{s.structured_formatting?.secondary_text}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
 
-          <div className="max-w-lg w-full z-10 mx-auto lg:mx-0">
-            {/* ── Step 0: Destination ── */}
-            {step === 0 && (
-              <div className="bg-white/[0.06] backdrop-blur-xl border border-white/15 p-8 sm:p-10 rounded-3xl shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] w-full">
-                <p className="text-[#FFC48A] text-sm font-medium mb-2 drop-shadow-sm">
-                  Step 1 of 2
-                </p>
-                <h1 className="text-4xl font-bold text-white mb-7 tracking-tight drop-shadow">
-                  Where are you going?
-                </h1>
-
-                <div className="relative">
-                  <div className="flex items-center border border-white/10 rounded-xl px-4 py-3.5 bg-white/5 focus-within:border-[#FF9F43] focus-within:bg-white/10 transition-all shadow-inner">
-                    {/* SVG Icon */}
-                    <svg
-                      className="w-4 h-4 text-white/50 mr-3 shrink-0"
-                      fill="none"
-                      stroke="currentColor"
-                      viewBox="0 0 24 24"
-                    >
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z"
-                      />
-                      <path
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                        strokeWidth={2}
-                        d="M15 11a3 3 0 11-6 0 3 3 0 016 0z"
-                      />
-                    </svg>
-                    <input
-                      type="text"
-                      autoFocus
-                      autoComplete="off"
-                      placeholder="Search a city or place…"
-                      value={query}
-                      onChange={handleQueryChange}
-                      className="flex-1 bg-transparent text-white text-sm outline-none placeholder-white/40"
-                    />
-                  </div>
-
-                  {/* Liquid Glass Suggestions Dropdown */}
-                  {suggestions.length > 0 && (
-                    <div className="absolute top-full left-0 right-0 mt-2 bg-zinc-950/80 border border-white/15 rounded-xl shadow-2xl z-50 overflow-hidden backdrop-blur-2xl">
-                      {suggestions.map((s) => (
-                        <button
-                          key={s.place_id}
-                          onClick={() => handleSelectPlace(s)}
-                          type="button"
-                          className="w-full text-left px-4 py-3 hover:bg-white/10 transition-colors border-b border-white/5 last:border-0"
-                        >
-                          <div className="font-semibold text-white text-sm">
-                            {s.structured_formatting.main_text}
-                          </div>
-                          <div className="text-white/50 text-xs mt-0.5">
-                            {s.structured_formatting.secondary_text}
-                          </div>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-
-                <button
-                  onClick={() => setStep(1)}
-                  disabled={!destination}
-                  className={`mt-7 w-full py-3.5 rounded-xl text-sm font-semibold transition-all ${
-                    destination
-                      ? "bg-[#FF9F43] text-[#1A1006] shadow-lg hover:brightness-110 active:scale-[0.99]"
-                      : "bg-white/10 text-white/40 cursor-not-allowed"
-                  }`}
-                >
-                  Continue
-                </button>
-              </div>
-            )}
-
-            {/* ── Step 1: Dates ── */}
-            {step === 1 && (
-              <div className="bg-white/[0.06] backdrop-blur-xl border border-white/15 p-8 sm:p-10 rounded-3xl shadow-[0_8px_32px_0_rgba(0,0,0,0.37)] w-full">
-                <button
-                  onClick={() => setStep(0)}
-                  className="flex items-center gap-1.5 text-sm font-medium text-slate-300 hover:text-white transition-colors mb-6"
-                >
-                  <svg
-                    className="w-3.5 h-3.5"
-                    fill="none"
-                    stroke="currentColor"
-                    viewBox="0 0 24 24"
-                  >
-                    <path
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      strokeWidth={2}
-                      d="M15 19l-7-7 7-7"
-                    />
-                  </svg>
-                  Back
-                </button>
-                <p className="text-[#FFC48A] text-sm font-medium mb-2 drop-shadow-sm">
-                  Step 2 of 2
-                </p>
-
-                <h1 className="text-4xl font-bold text-white mb-1 tracking-tight drop-shadow">
-                  When are you going?
-                </h1>
-                <p
-                  className="text-sm font-medium mb-6"
-                  style={{ color: destination ? "#FFC48A" : "transparent" }}
-                >
-                  ✈️ {destination?.name}
-                </p>
-
-                <div
-                  className="text-sm font-semibold mb-5 min-h-5"
-                  style={{
-                    color: range.from ? "#fff" : "rgba(255,255,255,0.4)",
-                  }}
-                >
-                  {!range.from
-                    ? "Select a start date"
-                    : !range.to
-                      ? "Select an end date"
-                      : `${formatDate(range.from)}  →  ${formatDate(range.to)}`}
-                </div>
-
-                <div className="flex justify-center bg-black/30 p-4 rounded-2xl border border-white/10 backdrop-blur-sm">
+            <div className="relative flex flex-[1_1_240px] flex-col gap-1.5">
+              <span className="text-sm font-semibold" id="sdates-l">
+                Dates
+              </span>
+              <button
+                type="button"
+                aria-labelledby="sdates-l"
+                aria-expanded={calendarOpen}
+                onClick={() => setCalendarOpen((o) => !o)}
+                className={`rounded-sm border border-field-border bg-surface px-3.5 py-3 text-left text-lg ${range.from ? "text-ink" : "text-ink-muted"}`}
+              >
+                {dateLabel}
+              </button>
+              {calendarOpen && (
+                <div className="absolute left-0 top-full z-30 mt-1 rounded-md border border-line bg-surface p-3 shadow-pop">
                   <DayPicker
                     mode="range"
                     selected={range}
-                    onSelect={handleRangeSelect}
-                    disabled={{ before: today }}
+                    onSelect={(_s, day) => {
+                      setError("");
+                      setRange((r) => {
+                        const next = nextRange(r, day);
+                        if (next.from && next.to) setCalendarOpen(false);
+                        return next;
+                      });
+                    }}
+                    disabled={{ before: new Date() }}
                     showOutsideDays
-                    className="et-calendar"
+                    className="et-calendar et-calendar--ds font-sans"
                   />
                 </div>
+              )}
+            </div>
 
-                <button
-                  onClick={handleConfirm}
-                  disabled={!datesReady}
-                  className={`mt-7 w-full py-3.5 rounded-xl text-sm font-semibold transition-all ${
-                    datesReady
-                      ? "bg-[#FF9F43] text-[#1A1006] shadow-lg hover:brightness-110 active:scale-[0.99]"
-                      : "bg-white/10 text-white/40 cursor-not-allowed"
-                  }`}
-                >
-                  Plan my trip
-                </button>
-              </div>
+            <button
+              type="submit"
+              className="min-h-[52px] rounded-full bg-marigold px-7 text-[17px] font-bold text-[#132238] hover:opacity-90"
+            >
+              Start planning
+            </button>
+            {error && (
+              <p role="alert" className="w-full font-semibold text-marigold-ink">
+                {error}
+              </p>
             )}
-          </div>
+          </form>
+
+          <p className="mt-4 text-[15px] text-on-lagoon-muted">
+            No account needed. Your trips are saved in this browser.
+            {hasTrips && (
+              <>
+                {" "}
+                <Link href="/home" className="font-bold text-[#F1F4F2]">
+                  Back to your trips
+                </Link>
+              </>
+            )}
+          </p>
         </div>
-      </div>
+      </section>
+
+      <main className="mx-auto w-full max-w-[1280px] px-8 pb-20 pt-14">
+        {/* PLACEHOLDER: community trips need the community backend. */}
+        <section aria-labelledby="pop-h">
+          <div className="flex flex-wrap items-baseline justify-between gap-3">
+            <h2 id="pop-h" className="font-display text-[44px] font-extrabold leading-tight">
+              Trips people are copying this week
+            </h2>
+            <Link href="/community" className="font-semibold text-link">
+              Browse the community
+            </Link>
+          </div>
+          <PlaceholderTag className="mt-2" />
+          <div className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(260px,1fr))] gap-5">
+            {["bg-[var(--lagoon-tint)]", "bg-marigold-tint", "bg-booked-tint"].map((bg, i) => (
+              <div key={i}>
+                <div className={`flex h-[220px] items-center justify-center rounded-md text-sm text-ink-muted ${bg}`}>
+                  [PHOTO OF CITY]
+                </div>
+                <p className="mt-3 font-display text-[44px] font-black uppercase leading-[0.9]">[CITY]</p>
+                <p className="mt-1.5 text-ink-muted">[N] days by [TRAVELER NAME]</p>
+              </div>
+            ))}
+          </div>
+        </section>
+
+        <section aria-label="What you get" className="mt-16 grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-8 border-t border-line pt-10">
+          {[
+            ["A plan for every day", "Pick what you're into and your budget. Each day gets a route map, opening hours and booking links."],
+            ["The practical stuff in one place", "Forecast, currency converter, local time, plugs, tipping and emergency numbers."],
+            ["Ideas that fit you", "Suggestions for each part of the day, matched to your trip style and what's open."],
+          ].map(([t, d]) => (
+            <div key={t}>
+              <h3 className="text-xl font-bold">{t}</h3>
+              <p className="mt-2 leading-relaxed text-ink-muted">{d}</p>
+            </div>
+          ))}
+        </section>
+      </main>
+
+      <Footer />
     </div>
   );
 }

@@ -2,12 +2,10 @@
 // until real data is wired in, so every value is a [BRACKETED] placeholder and
 // nothing is clickable. Search for "PLACEHOLDER" to find them later.
 
+import { PlaceholderTag } from "@/components/Placeholder";
+
 function PlaceholderNote() {
-  return (
-    <p className="mb-3 inline-flex rounded-full bg-marigold-tint px-2.5 py-1 text-sm font-bold text-marigold-ink">
-      Placeholder, coming later
-    </p>
-  );
+  return <PlaceholderTag className="mb-3" />;
 }
 
 // PLACEHOLDER: needs transit, rideshare and taxi estimates between the day's stops.

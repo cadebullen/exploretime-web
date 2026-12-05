@@ -10,151 +10,9 @@ import {
 import DayPlanner from "@/components/DayPlanner";
 import { shortestOrder } from "@/lib/planOrder";
 
-const TOTAL_STEPS = 4;
+import { BUDGET_OPTIONS, SOCIAL_OPTIONS, INTEREST_OPTIONS, VIBE_OPTIONS, normalizeProfile, DEFAULT_PROFILE } from "@/lib/tripStyle";
+import TripStyleWizard from "@/components/TripStyleWizard";
 const BLOCKS = ["Morning", "Afternoon", "Evening"];
-const BUDGET_OPTIONS = [
-  {
-    value: "ultra-low",
-    label: "The Backpacker",
-    description:
-      "Prioritizes free activities, and the minimum spend; every dollar counts.",
-  },
-  {
-    value: "low",
-    label: "The Practical",
-    description:
-      "Leans towards budget-friendly options but open to occasional splurges. Willing to pay for safety, privacy, unique experiences, and basic comforts but avoids needless luxury or tourist traps.",
-  },
-  {
-    value: "hybrid",
-    label: "The Balanced",
-    description:
-      "Values a mix of budget and premium experiences, seeking good value but open to spending more for memorable or unique activities. The idea is also to spend massive amounts on specific / unforgettable experiences while being budget conscious for the rest.",
-  },
-  {
-    value: "high",
-    label: "The Luxury Seeker",
-    description:
-      "Prioritizes high-end experiences, fine dining, and premium activities. Willing to spend more for exclusivity, comfort, and unique offerings that enhance the overall travel experience.",
-  },
-  {
-    value: "ultra-high",
-    label: "The Extravagant",
-    description:
-      "Seeks out the most luxurious and exclusive experiences, often with a focus on status and indulgence. Willing to spend lavishly for once-in-a-lifetime activities, private tours, and top-tier services that epitomize opulence.",
-  },
-];
-
-const SOCIAL_OPTIONS = [
-  {
-    value: "solo",
-    label: "The Lone Wolf",
-    description:
-      "Prioritizes deep isolation, quiet self-reflection, and avoiding crowds. Ideal for complete digital detoxes, empty trails, and silent cabins.",
-  },
-  {
-    value: "low",
-    label: "The Quiet Observer",
-    description:
-      "Enjoys being around a local atmosphere but prefers private accommodations and independent exploration without enforced interactions.",
-  },
-  {
-    value: "moderate",
-    label: "The Balanced Mingler",
-    description:
-      "Comfortable navigating public spaces and open to casual chats with locals or fellow travelers, but values having a private retreat at night.",
-  },
-  {
-    value: "high",
-    label: "The Social Butterfly",
-    description:
-      "Thrives on group dynamics. Prefers lively hostels, shared tours, busy walking streets, and experiences where meeting new people is part of the itinerary.",
-  },
-  {
-    value: "ultra-high",
-    label: "The Festival Head",
-    description:
-      "Seeks maximum energy, massive crowds, and non-stop collective experiences. Built for concert weeks, rowdy nightlife, and high-density events.",
-  },
-];
-
-const INTEREST_OPTIONS = [
-  // CULTURE & HISTORY
-  { id: "museums", label: "Museums & Galleries", cat: "culture" },
-  { id: "history", label: "Castles & Ruins", cat: "culture" },
-  { id: "architecture", label: "Architecture Walks", cat: "culture" },
-  { id: "religion", label: "Shrines & Temples", cat: "culture" },
-  { id: "literature", label: "Bookstores & Libraries", cat: "culture" },
-  { id: "theatre", label: "Plays & Live Theater", cat: "culture" },
-  { id: "cemeteries", label: "Historic Cemeteries", cat: "culture" },
-
-  // NATURE & ADVENTURE
-  { id: "hiking", label: "Mountain Hiking", cat: "nature" },
-  { id: "national_parks", label: "National Parks", cat: "nature" },
-  { id: "wildlife", label: "Safaris & Wildlife", cat: "nature" },
-  { id: "caves", label: "Caves & Canyons", cat: "nature" },
-  { id: "extreme", label: "Skydiving & Bungee", cat: "nature" },
-  { id: "camping", label: "Off-Grid Camping", cat: "nature" },
-  { id: "stargazing", label: "Dark-Sky Stargazing", cat: "nature" },
-  { id: "roadtrips", label: "Scenic Byways", cat: "nature" },
-
-  // COASTAL & WELLNESS
-  { id: "beaches", label: "Beach Lounging", cat: "leisure" },
-  { id: "surfing", label: "Surfing & Watersports", cat: "leisure" },
-  { id: "diving", label: "Scuba & Snorkeling", cat: "leisure" },
-  { id: "cruises", label: "Boat Charters", cat: "leisure" },
-  { id: "hot_springs", label: "Natural Hot Springs", cat: "leisure" },
-  { id: "spa", label: "Luxury Spa Treatment", cat: "leisure" },
-  { id: "yoga", label: "Yoga & Meditation", cat: "leisure" },
-  { id: "gardens", label: "Botanical Gardens", cat: "leisure" },
-
-  // FOOD & ENTERTAINMENT
-  { id: "fine_dining", label: "Michelin & Fine Dining", cat: "social" },
-  { id: "street_food", label: "Local Street Markets", cat: "social" },
-  { id: "wine", label: "Vineyard Tastings", cat: "social" },
-  { id: "cafes", label: "Specialty Cafe Hopping", cat: "social" },
-  { id: "clubs", label: "Nightclubs & Techno", cat: "social" },
-  { id: "concerts", label: "Live Music & Gigs", cat: "social" },
-  { id: "festivals", label: "Cultural Festivals", cat: "social" },
-  { id: "shopping", label: "Vintage & Boutiques", cat: "social" },
-];
-
-const VIBE_OPTIONS = [
-  {
-    value: "slow-mindful",
-    label: "Slow & Mindful",
-    description:
-      "Focused on resetting, disconnecting, and absorbing local culture at a relaxed pace.",
-  },
-  {
-    value: "fast-electric",
-    label: "Fast-Paced & Electric",
-    description:
-      "Centered around movement, culture, and nightlife with a packed schedule.",
-  },
-  {
-    value: "coastal-sunny",
-    label: "Sun-Drenched & Coastal",
-    description: "Emphasizes beach, ocean, and sunny outdoor activities.",
-  },
-  {
-    value: "raw-nature",
-    label: "Raw Nature",
-    description:
-      "For travelers drawn to landscapes, hiking, and nature immersion.",
-  },
-  {
-    value: "high-octane",
-    label: "High Octane",
-    description:
-      "Luxury aesthetics with focus on high-end dining, shopping, and nightlife.",
-  },
-  {
-    value: "romantic-cozy",
-    label: "Romantic & Cozy",
-    description: "Intimate experiences, cozy cafes, and romantic settings.",
-  },
-];
 
 const VIBE_CATEGORY_BONUS = {
   "slow-mindful": ["Culture", "Leisure"],
@@ -192,40 +50,6 @@ const SOCIAL_CATEGORY_BONUS = {
   "ultra-high": ["social"],
 };
 
-function normalizeProfile(profile) {
-  const legacyVibeMap = {
-    relaxed: "slow-mindful",
-    adventurous: "raw-nature",
-    balanced: "slow-mindful",
-  };
-  const legacyBudgetMap = { budget: "low", flexible: "hybrid" };
-  const legacySocialMap = { balanced: "moderate", social: "high" };
-
-  const vibe = legacyVibeMap[profile?.vibe] ?? profile?.vibe ?? "slow-mindful";
-  const budget = legacyBudgetMap[profile?.budget] ?? profile?.budget ?? "low";
-  const social =
-    legacySocialMap[profile?.social] ?? profile?.social ?? "moderate";
-
-  const interests = Array.isArray(profile?.interests)
-    ? profile.interests
-    : ["museums", "cafes"];
-  const normalizedInterests = interests.map((item) => {
-    if (typeof item === "string") {
-      if (INTEREST_OPTIONS.some((opt) => opt.id === item)) return item;
-      const byCategory = {
-        food: "cafes",
-        culture: "museums",
-        outdoors: "hiking",
-        shopping: "shopping",
-        leisure: "beaches",
-      };
-      return byCategory[item.toLowerCase()] ?? "museums";
-    }
-    return "museums";
-  });
-
-  return { vibe, budget, social, interests: [...new Set(normalizedInterests)] };
-}
 
 // Straight-line distance in km.
 function km(a, b) {
@@ -454,22 +278,8 @@ export default function DayActivities({
   planTitle = "Your plan for this day",
   aside = null, // trip essentials shown beside the plan, as in the design
 }) {
-  const [step, setStep] = useState(0);
   const [editingPreferences, setEditingPreferences] = useState(!profile);
-  const [draft, setDraft] = useState(
-    normalizeProfile(
-      profile ?? {
-        vibe: "slow-mindful",
-        budget: "low",
-        social: "moderate",
-        interests: ["museums", "cafes"],
-      },
-    ),
-  );
-
-  const selectedProfile = editingPreferences
-    ? draft
-    : normalizeProfile(profile ?? draft);
+  const selectedProfile = normalizeProfile(profile ?? DEFAULT_PROFILE);
 
   const [timeOfDay, setTimeOfDay] = useState("Morning");
   // How many times each list was refreshed.
@@ -585,197 +395,25 @@ export default function DayActivities({
 
   const savedIds = new Set(saved.map((p) => p.id));
 
-  const toggleInterest = (interest) => {
-    setDraft((prev) => {
-      const has = prev.interests.includes(interest);
-      const nextInterests = has
-        ? prev.interests.filter((i) => i !== interest)
-        : [...prev.interests, interest];
-
-      return {
-        ...prev,
-        interests: nextInterests.length ? nextInterests : [interest],
-      };
-    });
-  };
-
-  const openPreferencesEditor = () => {
-    setDraft(normalizeProfile(profile ?? {}));
-    setStep(0);
-    setEditingPreferences(true);
-  };
-
-  const completePreferences = () => {
-    onSaveProfile(draft);
+  const openPreferencesEditor = () => setEditingPreferences(true);
+  const completePreferences = (next) => {
+    onSaveProfile(next);
     setEditingPreferences(false);
   };
-
-  const canContinue =
-    (step === 0 && Boolean(draft.vibe)) ||
-    (step === 1 && Boolean(draft.budget)) ||
-    (step === 2 && Boolean(draft.social)) ||
-    (step === 3 && draft.interests.length > 0);
-
-  const stepTitle = [
-    "What is your travel vibe?",
-    "What is your budget style?",
-    "How social do you want activities to be?",
-    "What types of activities do you enjoy?",
-  ][step];
-
-  // Choice buttons on the dark trip-style panel: outline when off, marigold
-  // fill when on (design system chips).
-  const choice = (on) =>
-    `rounded-full border px-4 text-left transition-colors ${
-      on
-        ? "border-marigold bg-marigold text-[#132238]"
-        : "border-[#3A4D6B] text-[#F1F4F2] hover:border-[#C7D2DD]"
-    }`;
 
   return (
     <div className="space-y-14">
       <div className="flex flex-wrap items-start gap-8">
       <div className="min-w-0 flex-[999_1_560px]">
       {editingPreferences && (
-        <section aria-labelledby="style-h" className="space-y-5 rounded-md bg-ink-surface p-6 text-[#F1F4F2]">
-          <div className="flex items-center justify-between">
-            {step > 0 ? (
-              <button
-                type="button"
-                onClick={() => setStep((s) => Math.max(0, s - 1))}
-                className="flex min-h-11 items-center gap-1.5 font-semibold text-[#C7D2DD] hover:text-[#F1F4F2]"
-              >
-                <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M15 6l-6 6 6 6" /></svg>
-                Back
-              </button>
-            ) : (
-              <p className="text-[#C7D2DD]">Your trip style</p>
-            )}
-            <p className="text-sm text-[#C7D2DD]">
-              Step {step + 1} of {TOTAL_STEPS}
-            </p>
-          </div>
-
-          <div>
-            <h2 id="style-h" className="font-display text-[40px] font-extrabold leading-tight">
-              {stepTitle}
-            </h2>
-            <p className="mt-1 text-[#C7D2DD]">
-              Your answers shape the suggestions for this trip.
-            </p>
-          </div>
-
-          <div className="min-h-40 space-y-4">
-            {step === 0 && (
-              <div className="grid gap-2 sm:grid-cols-2">
-                {VIBE_OPTIONS.map(({ value, label, description }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={draft.vibe === value}
-                    onClick={() => setDraft((p) => ({ ...p, vibe: value }))}
-                    className={`${choice(draft.vibe === value)} rounded-md py-3`}
-                  >
-                    <p className="font-bold">{label}</p>
-                    <p className="mt-1 text-sm leading-relaxed">{description}</p>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {step === 1 && (
-              <div className="flex flex-wrap gap-2">
-                {BUDGET_OPTIONS.map(({ value, label, description }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={draft.budget === value}
-                    title={description}
-                    onClick={() => setDraft((p) => ({ ...p, budget: value }))}
-                    className={`${choice(draft.budget === value)} min-h-11 font-semibold`}
-                  >
-                    {label}
-                  </button>
-                ))}
-                <p className="w-full pt-2 text-sm text-[#C7D2DD]">
-                  {BUDGET_OPTIONS.find((b) => b.value === draft.budget)?.description}
-                </p>
-              </div>
-            )}
-
-            {step === 2 && (
-              <div className="grid gap-2 sm:grid-cols-2">
-                {SOCIAL_OPTIONS.map(({ value, label, description }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    aria-pressed={draft.social === value}
-                    onClick={() => setDraft((p) => ({ ...p, social: value }))}
-                    className={`${choice(draft.social === value)} rounded-md py-3`}
-                  >
-                    <p className="font-bold">{label}</p>
-                    <p className="mt-1 text-sm leading-relaxed">{description}</p>
-                  </button>
-                ))}
-              </div>
-            )}
-
-            {step === 3 && (
-              <>
-                <p className="text-[#C7D2DD]">Pick as many as you like.</p>
-                <div className="flex flex-wrap gap-2">
-                  {INTEREST_OPTIONS.map((interest) => {
-                    const active = draft.interests.includes(interest.id);
-                    return (
-                      <button
-                        key={interest.id}
-                        type="button"
-                        aria-pressed={active}
-                        onClick={() => toggleInterest(interest.id)}
-                        className={`${choice(active)} min-h-11 text-sm font-semibold`}
-                      >
-                        {interest.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </>
-            )}
-          </div>
-
-          <div className="flex items-center justify-between gap-2">
-            {profile ? (
-              <button
-                type="button"
-                onClick={() => setEditingPreferences(false)}
-                className="min-h-11 rounded-full px-5 font-semibold text-[#C7D2DD] hover:text-[#F1F4F2]"
-              >
-                Cancel
-              </button>
-            ) : (
-              <div />
-            )}
-
-            {step < TOTAL_STEPS - 1 ? (
-              <button
-                type="button"
-                onClick={() => setStep((s) => Math.min(TOTAL_STEPS - 1, s + 1))}
-                disabled={!canContinue}
-                className="min-h-11 rounded-full bg-marigold px-6 font-bold text-[#132238] disabled:opacity-40"
-              >
-                Continue
-              </button>
-            ) : (
-              <button
-                type="button"
-                onClick={completePreferences}
-                disabled={!canContinue}
-                className="min-h-11 rounded-full bg-marigold px-6 font-bold text-[#132238] disabled:opacity-40"
-              >
-                Save my trip style
-              </button>
-            )}
-          </div>
+        <section aria-label="Your trip style" className="rounded-md border border-line bg-surface p-6 sm:p-8">
+          <TripStyleWizard
+            initial={profile}
+            headingLevel="h2"
+            onSave={completePreferences}
+            onSkip={profile ? () => setEditingPreferences(false) : null}
+            skipLabel="Cancel"
+          />
         </section>
       )}
 
