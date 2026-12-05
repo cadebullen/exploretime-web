@@ -10,7 +10,10 @@
 // BEST walks legs of up to 20 minutes, and takes public transit (or drives,
 // where there's no transit) for longer ones. Uses the Google Routes API.
 
+import { apiError, isLat, isLng, missingEnv, rateLimit } from "@/lib/api";
+
 const MODES = ["BEST", "WALK", "TRANSIT", "DRIVE"];
+const MAX_STOPS = 27;
 const BEST_WALK_LIMIT_SEC = 20 * 60;
 
 const point = ({ lat, lng }) => ({
@@ -60,7 +63,7 @@ async function walkAll(stops) {
 async function singleLeg(from, to, mode, departure) {
   const body = { origin: point(from), destination: point(to), travelMode: mode };
   if (mode === "DRIVE") body.routingPreference = "TRAFFIC_UNAWARE";
-  if (mode === "TRANSIT" && departure && new Date(departure) > new Date()) {
+  if (mode === "TRANSIT" && typeof departure === "string" && new Date(departure) > new Date()) {
     body.departureTime = departure;
   }
   const mask =
@@ -94,23 +97,34 @@ async function singleLeg(from, to, mode, departure) {
 }
 
 export async function POST(request) {
+  // Each call can make one Google Routes request per leg.
+  const limited = rateLimit(request, "route", { limit: 30 });
+  if (limited) return limited;
+
   let body;
   try {
     body = await request.json();
   } catch {
-    return Response.json({ error: "Invalid JSON" }, { status: 400 });
+    return apiError("Invalid JSON");
   }
+  if (!body || typeof body !== "object") return apiError("Invalid body");
 
-  const stops = (body.stops ?? []).filter(
-    (s) => Number.isFinite(s?.lat) && Number.isFinite(s?.lng),
-  );
-  const defaultMode = MODES.includes(body.mode) ? body.mode : "BEST";
-  const legModes = body.legModes ?? {};
-  const departures = body.departures ?? {};
-  if (stops.length < 2) return Response.json({ legs: [] });
-  if (stops.length > 27) {
-    return Response.json({ error: "Too many stops (max 27)" }, { status: 400 });
+  const stops = Array.isArray(body.stops) ? body.stops : [];
+  // Reject bad stops instead of dropping them: dropping one would shift every
+  // leg after it, so legs would no longer line up with the client's stops.
+  if (!stops.every((s) => isLat(s?.lat) && isLng(s?.lng))) {
+    return apiError("Every stop needs a numeric 'lat' and 'lng'");
   }
+  if (stops.length < 2) return Response.json({ legs: [] });
+  if (stops.length > MAX_STOPS) return apiError(`Too many stops (max ${MAX_STOPS})`);
+
+  const asMap = (v) => (v && typeof v === "object" && !Array.isArray(v) ? v : {});
+  const defaultMode = MODES.includes(body.mode) ? body.mode : "BEST";
+  const legModes = asMap(body.legModes);
+  const departures = asMap(body.departures);
+
+  const noKey = missingEnv("PLACES_KEY");
+  if (noKey) return noKey;
 
   try {
     const wanted = stops.slice(1).map((_, i) =>
@@ -146,6 +160,6 @@ export async function POST(request) {
     return Response.json({ legs });
   } catch (err) {
     console.error("[Route]", err.message);
-    return Response.json({ error: err.message }, { status: 502 });
+    return apiError("Couldn't work out travel times", 502);
   }
 }

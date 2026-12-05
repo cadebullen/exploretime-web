@@ -1,3 +1,4 @@
+import { apiError, missingEnv, rateLimit } from "@/lib/api";
 import { coordsForPlace, textSearch } from "@/lib/placesServer";
 import {
   BASE_QUERIES,
@@ -17,20 +18,23 @@ function withSource(place, q) {
 // Real places near the destination for each chosen interest, plus a few
 // general searches (top sights, local food, breakfast).
 export async function GET(request) {
+  // Each call runs several Google text searches, so keep this one tight.
+  const limited = rateLimit(request, "recommendations", { limit: 15 });
+  if (limited) return limited;
+
   const { searchParams } = new URL(request.url);
-  const city = searchParams.get("city");
+  const city = searchParams.get("city")?.trim();
   const placeId = searchParams.get("placeId");
   const interests = (searchParams.get("interests") ?? "")
     .split(",")
     .map((s) => s.trim())
-    .filter((id) => INTEREST_QUERIES[id]);
+    .filter((id) => Object.hasOwn(INTEREST_QUERIES, id));
 
-  if (!city) {
-    return Response.json({ error: "Missing 'city' parameter" }, { status: 400 });
-  }
-  if (!process.env.PLACES_KEY) {
-    return Response.json({ error: "PLACES_KEY is not set" }, { status: 500 });
-  }
+  if (!city) return apiError("Missing 'city' parameter");
+  if (city.length > 100) return apiError("'city' is too long");
+
+  const noKey = missingEnv("PLACES_KEY");
+  if (noKey) return noKey;
 
   const coords = await coordsForPlace(placeId);
   const queries = [
@@ -56,7 +60,7 @@ export async function GET(request) {
         // A place found by an interest search beats the same place from a
         // general search, since it matches what the user asked for.
         const existing = byId.get(r.id);
-        const isInterest = (id) => id in INTEREST_QUERIES;
+        const isInterest = (id) => Object.hasOwn(INTEREST_QUERIES, id);
         if (
           !existing ||
           (isInterest(queries[i].id) && !isInterest(existing.interest))
@@ -67,10 +71,7 @@ export async function GET(request) {
   });
 
   if (byId.size === 0 && firstError) {
-    return Response.json(
-      { error: `Google Places: ${firstError.message}` },
-      { status: 502 },
-    );
+    return apiError("Couldn't load recommendations", 502);
   }
 
   return Response.json({ places: [...byId.values()] });

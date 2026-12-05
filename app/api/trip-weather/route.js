@@ -1,3 +1,4 @@
+import { apiError, isIsoDate, missingEnv, rateLimit } from "@/lib/api";
 import { coordsForPlace } from "@/lib/placesServer";
 import { describeWeatherCode, isWet } from "@/lib/weatherCodes";
 
@@ -6,6 +7,8 @@ import { describeWeatherCode, isWet } from "@/lib/weatherCodes";
 // Each day of a trip: the forecast where Open-Meteo has one (~16 days ahead),
 // otherwise typical weather for that date from the last 3 years. °C.
 
+const MAX_DAYS = 60; // longer trips get weather for the first 60 days
+
 const avg = (xs) => (xs.length ? xs.reduce((a, b) => a + b, 0) / xs.length : null);
 const round = (x) => (x === null ? null : Math.round(x));
 
@@ -13,7 +16,7 @@ function datesBetween(start, end) {
   const out = [];
   const d = new Date(`${start}T12:00:00Z`);
   const last = new Date(`${end}T12:00:00Z`);
-  while (d <= last && out.length < 60) {
+  while (d <= last && out.length < MAX_DAYS) {
     out.push(d.toISOString().slice(0, 10));
     d.setUTCDate(d.getUTCDate() + 1);
   }
@@ -27,17 +30,21 @@ function shiftYear(date, years) {
 }
 
 export async function GET(request) {
+  const limited = rateLimit(request, "trip-weather", { limit: 60 });
+  if (limited) return limited;
+
   const { searchParams } = new URL(request.url);
   const start = searchParams.get("start");
   const end = searchParams.get("end");
-  const iso = /^\d{4}-\d{2}-\d{2}$/;
-  if (!iso.test(start ?? "") || !iso.test(end ?? "") || end < start) {
-    return Response.json({ error: "Invalid 'start' / 'end' (YYYY-MM-DD)" }, { status: 400 });
+  if (!isIsoDate(start) || !isIsoDate(end) || end < start) {
+    return apiError("Invalid 'start' / 'end' (YYYY-MM-DD)");
   }
+
+  const noKey = missingEnv("PLACES_KEY");
+  if (noKey) return noKey;
+
   const coords = await coordsForPlace(searchParams.get("placeId"));
-  if (!coords) {
-    return Response.json({ error: "Couldn't locate the destination" }, { status: 404 });
-  }
+  if (!coords) return apiError("Couldn't locate the destination", 404);
   const [lat, lng] = coords.split(",");
   const dates = datesBetween(start, end);
 
@@ -129,6 +136,6 @@ export async function GET(request) {
     });
   } catch (err) {
     console.error("[Trip weather]", err.message);
-    return Response.json({ error: err.message }, { status: 502 });
+    return apiError("Couldn't load trip weather", 502);
   }
 }

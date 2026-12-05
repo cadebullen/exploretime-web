@@ -1,3 +1,4 @@
+import { apiError, intParam, missingEnv, rateLimit } from "@/lib/api";
 import { coordsForPlace } from "@/lib/placesServer";
 
 // weatherapi.com condition codes -> emoji
@@ -15,32 +16,44 @@ function conditionEmoji(code, isDay) {
 }
 
 export async function GET(request) {
+  const limited = rateLimit(request, "weather", { limit: 60 });
+  if (limited) return limited;
+
   const { searchParams } = new URL(request.url);
-  const city = searchParams.get("city");
+  const city = searchParams.get("city")?.trim();
   const placeId = searchParams.get("placeId");
   const wantForecast = searchParams.get("forecast") === "true";
-  const days = Math.min(parseInt(searchParams.get("days") ?? "10", 10), 10);
+  const days = intParam(searchParams.get("days"), { min: 1, max: 10, fallback: 10 });
 
-  if (!city && !placeId) {
-    return Response.json({ error: "Missing 'city' or 'placeId' parameter" }, { status: 400 });
-  }
+  if (!city && !placeId) return apiError("Missing 'city' or 'placeId' parameter");
+  if (city && city.length > 100) return apiError("'city' is too long");
+
+  const noKey = missingEnv("WEATHER_API_KEY");
+  if (noKey) return noKey;
 
   // Prefer exact coordinates from the place id; fall back to the city name.
   const q = (await coordsForPlace(placeId)) ?? city;
-  if (!q) {
-    return Response.json({ error: "Location not found" }, { status: 404 });
-  }
+  if (!q) return apiError("Location not found", 404);
 
-  const key = process.env.WEATHER_API_KEY;
-  const url = `https://api.weatherapi.com/v1/forecast.json?key=${key}&q=${encodeURIComponent(q)}&days=${days}&aqi=no`;
+  const params = new URLSearchParams({
+    key: process.env.WEATHER_API_KEY,
+    q,
+    days: String(days),
+    aqi: "no",
+  });
 
   try {
-    const res = await fetch(url, { next: { revalidate: 1800 } });
+    const res = await fetch(`https://api.weatherapi.com/v1/forecast.json?${params}`, {
+      next: { revalidate: 1800 },
+    });
     const data = await res.json();
 
     if (data.error) {
-      console.error("[Weather API]", data.error.message);
-      return Response.json({ error: data.error.message ?? "Not found" }, { status: 404 });
+      console.error("[Weather API]", data.error.code, data.error.message);
+      // 1006 = no location matched; anything else is a key/quota/server issue.
+      return data.error.code === 1006
+        ? apiError("Location not found", 404)
+        : apiError("Weather service error", 502);
     }
 
     const { current, forecast } = data;
@@ -70,6 +83,6 @@ export async function GET(request) {
     return Response.json({ current: currentOut, forecast: forecastOut });
   } catch (err) {
     console.error("[Weather API]", err);
-    return Response.json({ error: "Fetch failed" }, { status: 500 });
+    return apiError("Weather service unreachable", 502);
   }
 }

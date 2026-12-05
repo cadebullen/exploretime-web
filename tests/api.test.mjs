@@ -2,6 +2,8 @@ import { test, afterEach } from "node:test";
 import assert from "node:assert/strict";
 import { GET as currency } from "@/app/api/currency/route";
 
+process.env.FXRATES_CURRENCY_CONVERTOR_API_KEY ??= "test-key";
+
 const realFetch = globalThis.fetch;
 afterEach(() => {
   globalThis.fetch = realFetch;
@@ -32,7 +34,7 @@ test("currency API reports a service error and a network failure", async () => {
     globalThis.fetch = async () => {
       throw new Error("offline");
     };
-    assert.equal((await currency(new Request("http://x/api/currency?to=EUR"))).status, 500);
+    assert.equal((await currency(new Request("http://x/api/currency?to=EUR"))).status, 502);
   } finally {
     console.error = quiet;
   }

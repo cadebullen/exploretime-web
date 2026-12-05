@@ -1,3 +1,4 @@
+import { apiError, isIsoDate, missingEnv, rateLimit } from "@/lib/api";
 import { coordsForPlace } from "@/lib/placesServer";
 import { describeWeatherCode, isWet } from "@/lib/weatherCodes";
 
@@ -128,15 +129,18 @@ async function typical(lat, lng, date) {
 }
 
 export async function GET(request) {
+  const limited = rateLimit(request, "day-weather", { limit: 60 });
+  if (limited) return limited;
+
   const { searchParams } = new URL(request.url);
   const date = searchParams.get("date");
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date ?? "")) {
-    return Response.json({ error: "Missing or invalid 'date' (YYYY-MM-DD)" }, { status: 400 });
-  }
+  if (!isIsoDate(date)) return apiError("Missing or invalid 'date' (YYYY-MM-DD)");
+
+  const noKey = missingEnv("PLACES_KEY");
+  if (noKey) return noKey;
+
   const coords = await coordsForPlace(searchParams.get("placeId"));
-  if (!coords) {
-    return Response.json({ error: "Couldn't locate the destination" }, { status: 404 });
-  }
+  if (!coords) return apiError("Couldn't locate the destination", 404);
   const [lat, lng] = coords.split(",");
 
   try {
@@ -151,6 +155,6 @@ export async function GET(request) {
     return Response.json(await typical(lat, lng, date));
   } catch (err) {
     console.error("[Day weather]", err.message);
-    return Response.json({ error: err.message }, { status: 502 });
+    return apiError("Couldn't load weather for this day", 502);
   }
 }
