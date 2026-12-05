@@ -1,7 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { req, mockFetch } from "../helpers";
+import { clearServerCache } from "@/lib/serverCache";
 
 beforeEach(() => {
+  // Routes cache Google answers in memory; start each test fresh.
+  clearServerCache();
   process.env.PLACES_KEY = "test-places";
   process.env.WEATHER_API_KEY = "test-weather";
   process.env.FXRATES_CURRENCY_CONVERTOR_API_KEY = "test-fx";
