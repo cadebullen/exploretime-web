@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import PageShell from "@/components/PageShell";
 import { getTrips, getTripData, dayPath, tripPath } from "@/lib/storage";
 import { allStops, shortDate } from "@/lib/tripPlan";
@@ -12,17 +12,21 @@ const TABS = ["All", "Trips", "Places", "Notes"];
 
 // The design's search results, over what's saved in this browser: your
 // trips, the places in your plans, and your notes and tips.
-export default function SearchPage() {
+function Search() {
   const router = useRouter();
+  const params = useSearchParams();
+  const urlQ = params.get("q") ?? "";
   const [q, setQ] = useState("");
   const [term, setTerm] = useState("");
   const [tab, setTab] = useState("All");
   const [index, setIndex] = useState([]);
 
   useEffect(() => {
-    const initial = new URLSearchParams(window.location.search).get("q") ?? "";
-    setQ(initial);
-    setTerm(initial);
+    setQ(urlQ);
+    setTerm(urlQ);
+  }, [urlQ]);
+
+  useEffect(() => {
     const items = [];
     for (const t of getTrips()) {
       const city = t.destination.split(",")[0];
@@ -103,5 +107,13 @@ export default function SearchPage() {
         </p>
       )}
     </PageShell>
+  );
+}
+
+export default function SearchPage() {
+  return (
+    <Suspense fallback={null}>
+      <Search />
+    </Suspense>
   );
 }
