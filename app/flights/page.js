@@ -94,11 +94,11 @@ export default function FlightsPage() {
           <PlaceholderTag className="mb-3" />
           <h3 className={h2}>Average round-trip price by month</h3>
           <p className="mt-1 text-ink-muted">Bars are placeholders until fare data is connected.</p>
-          <div className="mt-5 flex h-40 items-end gap-2" aria-hidden="true">
+          <div className="mt-5 flex h-40 items-end gap-1 sm:gap-2" aria-hidden="true">
             {MONTHS.map((m, i) => (
-              <div key={m} className="flex flex-1 flex-col items-center gap-1.5">
+              <div key={m} className="flex min-w-0 flex-1 flex-col items-center gap-1.5">
                 <div className={`w-full rounded-t-sm ${i === leaveMonth ? "bg-marigold" : "bg-line"}`} style={{ height: `${40 + ((i * 37) % 60)}%` }} />
-                <span className="text-xs text-ink-muted">{m}</span>
+                <span className="text-[10px] text-ink-muted sm:text-xs">{m}</span>
               </div>
             ))}
           </div>

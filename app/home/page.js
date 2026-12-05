@@ -214,7 +214,7 @@ export default function HomePage() {
           ref={rowRef}
           role="list"
           aria-label="Trips"
-          className="-mr-8 mt-7 flex snap-x gap-5 overflow-x-auto pb-3 pl-1 pr-8 pt-1"
+          className="no-scrollbar -mr-4 mt-7 flex snap-x gap-5 overflow-x-auto pb-3 pl-1 pr-4 pt-1 sm:-mr-8 sm:pr-8"
         >
           {trips.map((t, i) => (
             <HomeTripCard

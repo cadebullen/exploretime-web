@@ -8,7 +8,8 @@ import ThemeToggle from "@/components/ThemeToggle";
 
 // Site header from the design: navy in both themes, display-type logo, main
 // links with a marigold underline on the current page, search, and the guest
-// links (accounts aren't built yet, so everyone is a guest).
+// links (accounts aren't built yet, so everyone is a guest). Below 1280px it
+// all moves into a menu, since it doesn't fit on one row.
 const LINKS = [
   { href: "/home", label: "Trips", match: ["/home", "/trips", "/onboarding"] },
   { href: "/explore", label: "Explore map", match: ["/explore"] },
@@ -24,6 +25,12 @@ export default function Navbar() {
 
   const [open, setOpen] = useState(false);
   useEffect(() => setOpen(false), [pathname]);
+  useEffect(() => {
+    if (!open) return;
+    const onKey = (e) => e.key === "Escape" && setOpen(false);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [open]);
 
   const links = (vertical) =>
     LINKS.map((l) => {
@@ -52,7 +59,7 @@ export default function Navbar() {
         e.preventDefault();
         router.push(`/search?q=${encodeURIComponent(q.trim())}`);
       }}
-      className="flex min-w-[150px] flex-1 items-center rounded-full bg-paper py-0.5 pl-3.5 pr-0.5 lg:max-w-[200px]"
+      className="flex min-w-[150px] flex-1 items-center rounded-full bg-paper py-0.5 pl-3.5 pr-0.5"
     >
       <label htmlFor={id} className="sr-only">
         Search your trips and places
@@ -97,18 +104,24 @@ export default function Navbar() {
         </Link>
 
         {/* Wide screens: everything in one row */}
-        <nav aria-label="Main" className="hidden flex-auto flex-wrap lg:flex">
+        <nav aria-label="Main" className="hidden flex-auto xl:flex">
           {links(false)}
         </nav>
-        <div className="hidden items-center gap-3.5 lg:flex">
-          {searchForm("navq")}
+        <div className="hidden items-center gap-3 xl:flex">
+          <Link
+            href="/search"
+            aria-label="Search"
+            className="flex h-11 w-11 items-center justify-center rounded-full bg-paper text-ink no-underline"
+          >
+            <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><circle cx="11" cy="11" r="7" /><path d="M20 20l-3.5-3.5" /></svg>
+          </Link>
           <TempToggle />
           <ThemeToggle />
           {account}
         </div>
 
         {/* Phones and tablets: theme toggle and a menu button */}
-        <div className="ml-auto flex items-center gap-2 lg:hidden">
+        <div className="ml-auto flex items-center gap-2 xl:hidden">
           <ThemeToggle />
           <button
             type="button"
@@ -126,7 +139,7 @@ export default function Navbar() {
       </div>
 
       {open && (
-        <div id="mobile-menu" className="max-h-[calc(100vh-68px)] overflow-y-auto border-t border-[#2B3E5C] px-4 pb-6 pt-2 sm:px-8 lg:hidden">
+        <div id="mobile-menu" className="max-h-[calc(100vh-68px)] overflow-y-auto border-t border-[#2B3E5C] px-4 pb-6 pt-2 sm:px-8 xl:hidden">
           <nav aria-label="Main">{links(true)}</nav>
           <div className="mt-4 flex">{searchForm("navq-m")}</div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">

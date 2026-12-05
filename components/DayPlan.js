@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import {
   BLOCKS,
   orderPlan,
@@ -60,6 +60,12 @@ export default function DayPlan({
   const blocks = BLOCKS;
 
   const [menuFor, setMenuFor] = useState(null); // place id with its options menu open
+  useEffect(() => {
+    if (!menuFor) return;
+    const onKey = (e) => e.key === "Escape" && setMenuFor(null);
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [menuFor]);
 
   const legSelect = (p) => (
     <select

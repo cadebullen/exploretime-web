@@ -423,7 +423,7 @@ export default function DayPlanner({
   }
 
   const btn = (active) =>
-    `min-h-11 rounded-full border px-4 font-bold transition-colors ${
+    `min-h-11 rounded-full border px-3 font-bold transition-colors sm:px-4 ${
       active
         ? "border-ink-surface bg-ink-surface text-[#F1F4F2]"
         : "border-field-border text-ink hover:border-ink"
