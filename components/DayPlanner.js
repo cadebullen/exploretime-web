@@ -393,7 +393,7 @@ export default function DayPlanner({
     return (
       <div className="space-y-3">
         <div className="rounded-md border-2 border-dashed border-field-border px-7 py-8">
-          <p className="font-display text-[40px] font-extrabold leading-none">This day is wide open</p>
+          <p className="font-display text-[clamp(32px,4.5vw,40px)] font-extrabold leading-none">This day is wide open</p>
           <p className="mt-2.5 leading-relaxed text-ink-muted">
             Add your own stops, or pick from the ideas below. They match your
             interests and budget.
@@ -450,7 +450,7 @@ export default function DayPlanner({
 
       {/* Controls */}
       <div className="flex flex-wrap items-center gap-x-6 gap-y-3 print:hidden">
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <span className="font-semibold">Travel by</span>
           {[
             ["BEST", "Best"],
@@ -568,7 +568,7 @@ export default function DayPlanner({
               <span className="text-ink-muted">No price info for these places yet.</span>
             )}
           </span>
-          <span className="ml-auto flex gap-2 print:hidden">
+          <span className="flex flex-wrap gap-2 sm:ml-auto print:hidden">
             {mapsLinks.length === 1 && (
               <a
                 href={mapsLinks[0].url}

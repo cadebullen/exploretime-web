@@ -128,7 +128,7 @@ function Travelers({ trip }) {
         </form>
 
         <section>
-          <h2 className="font-display text-[40px] font-extrabold leading-tight">Vote on ideas</h2>
+          <h2 className="font-display text-[clamp(32px,4.5vw,40px)] font-extrabold leading-tight">Vote on ideas</h2>
           <p className="text-ink-muted">
             Jot down ideas and vote on them. Ideas with 2 or more votes are
             ready to add to a day.

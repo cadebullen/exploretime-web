@@ -67,7 +67,7 @@ export default function FlightsPage() {
       </section>
 
       <section className="mt-12">
-        <h2 id="search-h" className="font-display text-[40px] font-extrabold leading-tight">
+        <h2 id="search-h" className="font-display text-[clamp(32px,4.5vw,40px)] font-extrabold leading-tight">
           Find flights{form.to ? ` to ${form.to}` : ""}
         </h2>
         <form onSubmit={search} className={`${card} mt-4 flex flex-wrap items-end gap-3.5`}>

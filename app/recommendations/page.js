@@ -202,7 +202,7 @@ export default function RecommendationsPage() {
 
       <section className="mt-12">
         <div className="flex flex-wrap items-baseline justify-between gap-3">
-          <h2 className="font-display text-[44px] font-extrabold leading-tight">Day by day</h2>
+          <h2 className="font-display text-[clamp(34px,5vw,44px)] font-extrabold leading-tight">Day by day</h2>
           <Link href={dayPath(trip, 1)} className="font-semibold text-link">See the full plan</Link>
         </div>
         <p className="text-ink-muted">

@@ -100,14 +100,14 @@ function Budget({ trip, days }) {
       <section aria-label="Totals" className="grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-5">
         <div className={card}>
           <p className="text-ink-muted">Spent so far</p>
-          <p className="font-display text-[48px] font-extrabold leading-tight">{formatMoney(spent, show)}</p>
+          <p className="font-display text-[clamp(36px,5.5vw,48px)] font-extrabold leading-tight">{formatMoney(spent, show)}</p>
           <p className="text-sm text-ink-muted">
             {data.expenses.length} expense{data.expenses.length === 1 ? "" : "s"}
           </p>
         </div>
         <div className={card}>
           <p className="text-ink-muted">Planned stops, rough estimate</p>
-          <p className="font-display text-[48px] font-extrabold leading-tight">
+          <p className="font-display text-[clamp(36px,5.5vw,48px)] font-extrabold leading-tight">
             {planned.priced ? (planned.high === 0 ? "Free" : `$${planned.low}–$${planned.high}`) : "None yet"}
           </p>
           <p className="text-sm text-ink-muted">

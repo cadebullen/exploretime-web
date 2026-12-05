@@ -14,8 +14,9 @@ export default function AuthPage({ mode }) {
   return (
     <div className="flex min-h-screen flex-col bg-paper font-sans text-ink">
       <Navbar />
-      <main className="mx-auto flex w-full max-w-[1280px] flex-1 flex-wrap items-stretch gap-0 px-8 py-10">
-        <section className="flex flex-[1_1_380px] flex-col justify-end rounded-l-md bg-lagoon p-10 text-[#F1F4F2]">
+      <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 sm:px-8 sm:py-10">
+        <div className="flex flex-wrap items-stretch overflow-hidden rounded-md border border-line">
+        <section className="flex flex-[1_1_380px] flex-col justify-end bg-lagoon p-6 sm:p-10 text-[#F1F4F2]">
           <p className="font-display text-[clamp(56px,8vw,96px)] font-black uppercase leading-[0.82]">
             {signup ? "Keep your plans" : "Welcome back"}
           </p>
@@ -29,9 +30,9 @@ export default function AuthPage({ mode }) {
             <p className="mt-6 max-w-[40ch] text-lg">Your trips, plans and the travelers you follow, right where you left them.</p>
           )}
         </section>
-        <section className="flex-[1_1_420px] rounded-r-md border border-line bg-surface p-10">
+        <section className="flex-[1_1_420px] bg-surface p-6 sm:p-10">
           <PlaceholderTag className="mb-4">Accounts are coming later</PlaceholderTag>
-          <h1 className="font-display text-[48px] font-extrabold leading-none">{signup ? "Create an account" : "Log in"}</h1>
+          <h1 className="font-display text-[clamp(36px,5.5vw,48px)] font-extrabold leading-none">{signup ? "Create an account" : "Log in"}</h1>
           <p className="mt-3 text-ink-muted">
             For now your trips are saved in this browser, no account needed.
           </p>
@@ -56,6 +57,7 @@ export default function AuthPage({ mode }) {
             </Link>
           </p>
         </section>
+        </div>
       </main>
       <Footer />
     </div>

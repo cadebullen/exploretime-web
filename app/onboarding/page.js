@@ -71,7 +71,7 @@ export default function OnboardingPage() {
       <Navbar />
 
       <section className="bg-lagoon text-[#F1F4F2]">
-        <div className="mx-auto max-w-[1280px] px-8 pb-16 pt-[72px]">
+        <div className="mx-auto max-w-[1280px] px-4 sm:px-8 pb-16 pt-[72px]">
           <h1 className="max-w-[9ch] font-display text-[clamp(80px,13vw,168px)] font-black uppercase leading-[0.8]">
             Where to next?
           </h1>
@@ -186,11 +186,11 @@ export default function OnboardingPage() {
         </div>
       </section>
 
-      <main className="mx-auto w-full max-w-[1280px] px-8 pb-20 pt-14">
+      <main className="mx-auto w-full max-w-[1280px] px-4 sm:px-8 pb-20 pt-14">
         {/* PLACEHOLDER: community trips need the community backend. */}
         <section aria-labelledby="pop-h">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 id="pop-h" className="font-display text-[44px] font-extrabold leading-tight">
+            <h2 id="pop-h" className="font-display text-[clamp(34px,5vw,44px)] font-extrabold leading-tight">
               Trips people are copying this week
             </h2>
             <Link href="/community" className="font-semibold text-link">
@@ -204,7 +204,7 @@ export default function OnboardingPage() {
                 <div className={`flex h-[220px] items-center justify-center rounded-md text-sm text-ink-muted ${bg}`}>
                   [PHOTO OF CITY]
                 </div>
-                <p className="mt-3 font-display text-[44px] font-black uppercase leading-[0.9]">[CITY]</p>
+                <p className="mt-3 font-display text-[clamp(34px,5vw,44px)] font-black uppercase leading-[0.9]">[CITY]</p>
                 <p className="mt-1.5 text-ink-muted">[N] days by [TRAVELER NAME]</p>
               </div>
             ))}

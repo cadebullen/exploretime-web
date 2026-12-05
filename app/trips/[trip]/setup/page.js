@@ -21,7 +21,7 @@ export default function TripSetupPage() {
     <div className="flex min-h-screen flex-col bg-paper font-sans text-ink">
       <Navbar />
       <section className="bg-lagoon text-[#F1F4F2]">
-        <div className="mx-auto max-w-[1280px] px-8 pb-7 pt-8">
+        <div className="mx-auto max-w-[1280px] px-4 sm:px-8 pb-7 pt-8">
           <p role="status" className="flex items-center gap-2 font-semibold text-on-lagoon-muted">
             <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7" /></svg>
             Trip added. {tripDateRange(days)}.
@@ -29,7 +29,7 @@ export default function TripSetupPage() {
           <p className="mt-3 font-display text-[clamp(56px,8vw,88px)] font-black uppercase leading-[0.8]">{city}</p>
         </div>
       </section>
-      <main className="mx-auto w-full max-w-[760px] px-8 pb-20 pt-10">
+      <main className="mx-auto w-full max-w-[760px] px-4 sm:px-8 pb-20 pt-10">
         <TripStyleWizard
           initial={getTripActivityProfile(trip)}
           onSave={(profile) => {

@@ -239,3 +239,13 @@ body {
 .rdp-root.et-calendar.et-calendar--ds .rdp-range_middle .rdp-day_button {
   color: var(--lagoon-deep);
 }
+
+/* Smaller calendar cells on narrow phones so a month fits without scrolling. */
+@media (max-width: 400px) {
+  .rdp-root.et-calendar {
+    --rdp-day-width: 40px;
+    --rdp-day-height: 40px;
+    --rdp-day_button-width: 38px;
+    --rdp-day_button-height: 38px;
+  }
+}

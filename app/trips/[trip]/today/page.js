@@ -71,14 +71,14 @@ function Today({ trip }) {
 
         {day.stops.length === 0 ? (
           <div className="rounded-md border-2 border-dashed border-field-border px-7 py-8">
-            <p className="font-display text-[40px] font-extrabold leading-none">Nothing planned for {day.label}</p>
+            <p className="font-display text-[clamp(32px,4.5vw,40px)] font-extrabold leading-none">Nothing planned for {day.label}</p>
             <p className="mt-2.5 text-ink-muted">Add stops to the plan and they&apos;ll show here, in order, on the day.</p>
             <Link href={dayPath(trip, day.n)} className={`${btnPrimary} mt-5`}>
               Plan {day.label}
             </Link>
           </div>
         ) : next ? (
-          <section className="rounded-md bg-ink-surface p-7 text-[#F1F4F2]">
+          <section className="rounded-md bg-ink-surface p-5 sm:p-7 text-[#F1F4F2]">
             <p className="text-[#C7D2DD]">
               Next up{shifted(next.id) != null ? <> at <strong className="text-[#F1F4F2]">{formatClock(shifted(next.id))}</strong></> : null}
               {delay ? `, ${delay} minutes later than planned` : ""}.
@@ -104,7 +104,7 @@ function Today({ trip }) {
           </section>
         ) : (
           <section className={card}>
-            <h1 className="font-display text-[40px] font-extrabold leading-tight">That&apos;s everything for {day.label}</h1>
+            <h1 className="font-display text-[clamp(32px,4.5vw,40px)] font-extrabold leading-tight">That&apos;s everything for {day.label}</h1>
             <button type="button" onClick={() => save({ done: [], skipped: [] })} className={`${btnOutline} mt-3`}>
               Start the day over
             </button>
@@ -178,7 +178,7 @@ function Today({ trip }) {
             <>
               <WeatherIcon condition={nowWeather.condition} size={44} />
               <div>
-                <p className="font-display text-[44px] font-extrabold leading-none">{formatTemp(nowWeather.temp ?? weather.max, unit, true)}</p>
+                <p className="font-display text-[clamp(34px,5vw,44px)] font-extrabold leading-none">{formatTemp(nowWeather.temp ?? weather.max, unit, true)}</p>
                 <p className="mt-1">
                   {nowWeather.condition}
                   {pick.mode === "during" ? " now" : ""}

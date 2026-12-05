@@ -25,7 +25,7 @@ export default function ProfilePage() {
           </li>
         ))}
       </ul>
-      <h2 className="mt-12 font-display text-[40px] font-extrabold">Trips</h2>
+      <h2 className="mt-12 font-display text-[clamp(32px,4.5vw,40px)] font-extrabold">Trips</h2>
       <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-5">
         {[1, 2, 3, 4].map((n) => (
           <Link key={n} href="/community/trip" className="block rounded-md bg-lagoon p-6 text-[#F1F4F2] no-underline">

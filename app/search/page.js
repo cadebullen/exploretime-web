@@ -71,14 +71,14 @@ function Search() {
       </h1>
 
       {term.trim() && (
-        <div role="tablist" className="mt-5 flex gap-1 border-b border-line">
+        <div role="tablist" className="mt-5 flex gap-1 overflow-x-auto border-b border-line">
           {TABS.map((t) => (
             <button
               key={t}
               role="tab"
               aria-selected={tab === t}
               onClick={() => setTab(t)}
-              className={`min-h-11 px-4 font-semibold ${tab === t ? "text-ink shadow-[inset_0_-3px_0_var(--marigold)]" : "text-ink-muted"}`}
+              className={`min-h-11 shrink-0 px-4 font-semibold ${tab === t ? "text-ink shadow-[inset_0_-3px_0_var(--marigold)]" : "text-ink-muted"}`}
             >
               {t} ({t === "All" ? results.length : results.filter((r) => r.group === t).length})
             </button>

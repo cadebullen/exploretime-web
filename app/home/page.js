@@ -181,11 +181,11 @@ export default function HomePage() {
     <div className="flex min-h-screen flex-col bg-paper font-sans text-ink">
       <Navbar />
 
-      <main className="mx-auto w-full max-w-[1280px] px-8 pb-20 pt-12">
+      <main className="mx-auto w-full max-w-[1280px] px-4 sm:px-8 pb-20 pt-12">
         {/* Your trips */}
         <section aria-labelledby="trips-h" className="flex flex-wrap items-end justify-between gap-5">
           <div>
-            <h1 id="trips-h" className="font-display text-[64px] font-extrabold leading-none">
+            <h1 id="trips-h" className="font-display text-[clamp(44px,6vw,64px)] font-extrabold leading-none">
               Your trips
             </h1>
             <p className="mt-2.5 text-[17px] text-ink-muted">{subtitle}</p>
@@ -236,7 +236,7 @@ export default function HomePage() {
             role="listitem"
             className="flex h-[420px] w-[300px] shrink-0 snap-start flex-col gap-3 rounded-md border-2 border-dashed border-field-border p-[22px]"
           >
-            <h2 className="font-display text-[40px] font-extrabold leading-none">
+            <h2 className="font-display text-[clamp(32px,4.5vw,40px)] font-extrabold leading-none">
               Somewhere new?
             </h2>
             <p className="text-ink-muted">
@@ -254,7 +254,7 @@ export default function HomePage() {
         {/* Selected trip */}
         <section aria-labelledby="next-h" className="mt-14">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 id="next-h" className="font-display text-[40px] font-extrabold leading-tight">
+            <h2 id="next-h" className="font-display text-[clamp(32px,4.5vw,40px)] font-extrabold leading-tight">
               {sectionTitle}
             </h2>
             <div className="flex flex-wrap items-baseline gap-5">
@@ -371,7 +371,7 @@ export default function HomePage() {
 
         {/* Day by day */}
         <section aria-labelledby="days-h" className="mt-12">
-          <h2 id="days-h" className="font-display text-[40px] font-extrabold leading-tight">
+          <h2 id="days-h" className="font-display text-[clamp(32px,4.5vw,40px)] font-extrabold leading-tight">
             Day by day
           </h2>
           <div className="mt-5 grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">

@@ -10,7 +10,7 @@ const GROUPS = [
 export default function Footer() {
   return (
     <footer className="mt-auto bg-header font-sans text-[#C7D2DD] print:hidden">
-      <div className="mx-auto flex max-w-[1280px] flex-wrap justify-between gap-10 px-8 pb-9 pt-11">
+      <div className="mx-auto flex max-w-[1280px] flex-wrap justify-between gap-10 px-4 sm:px-8 pb-9 pt-11">
         <div className="flex-[1_1_260px]">
           <p className="font-display text-4xl font-black text-[#F1F4F2]">ExploreTime</p>
           <p className="mt-2 max-w-[36ch] leading-normal">
@@ -29,7 +29,7 @@ export default function Footer() {
           </nav>
         ))}
       </div>
-      <div className="mx-auto flex max-w-[1280px] flex-wrap justify-between gap-3 border-t border-[#2B3E5C] px-8 pb-7 pt-4 text-sm">
+      <div className="mx-auto flex max-w-[1280px] flex-wrap justify-between gap-3 border-t border-[#2B3E5C] px-4 sm:px-8 pb-7 pt-4 text-sm">
         <span>© {new Date().getFullYear()} ExploreTime</span>
       </div>
     </footer>

@@ -31,7 +31,7 @@ function Route({ trip }) {
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ink-surface font-display text-2xl font-black text-[#F1F4F2]">1</span>
             <div className="min-w-0 flex-1">
               <p className="text-sm text-ink-muted">{tripDateRange(days)}</p>
-              <p className="font-display text-[48px] font-black uppercase leading-[0.9]">{city}</p>
+              <p className="font-display text-[clamp(36px,5.5vw,48px)] font-black uppercase leading-[0.9]">{city}</p>
               <p className="mt-1 text-ink-muted">
                 {countWord(days.length).replace(/^./, (c) => c.toUpperCase())} day{days.length === 1 ? "" : "s"}, {planned} planned.{" "}
                 {stay ? `Starting from ${stay.name}.` : "No place to stay added yet."}

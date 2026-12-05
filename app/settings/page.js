@@ -67,7 +67,7 @@ export default function SettingsPage() {
   return (
     <PageShell>
       <div className="flex flex-wrap items-start gap-12">
-        <nav aria-label="Settings sections" className="flex flex-[1_1_220px] flex-col gap-1 md:sticky md:top-28">
+        <nav aria-label="Settings sections" className="flex flex-[1_1_220px] flex-col gap-1 lg:sticky lg:top-28">
           <h1 className={`${h1} mb-4`}>Settings</h1>
           {sections.map(([id, text]) => (
             <a key={id} href={`#${id}`} className="rounded-sm px-3 py-2.5 font-semibold text-ink no-underline hover:bg-surface">

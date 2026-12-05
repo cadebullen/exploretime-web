@@ -67,7 +67,7 @@ function Essentials({ trip, days }) {
       <div className="mt-9 flex flex-wrap items-start gap-12">
         {/* PLACEHOLDER: city details and phrases need a data source. */}
         <section aria-labelledby="ess-h" className="min-w-0 flex-[1_1_380px]">
-          <h1 id="ess-h" className="font-display text-[40px] font-extrabold leading-tight">
+          <h1 id="ess-h" className="font-display text-[clamp(32px,4.5vw,40px)] font-extrabold leading-tight">
             More about {city}
           </h1>
           <PlaceholderTag className="mt-2" />
@@ -98,7 +98,7 @@ function Essentials({ trip, days }) {
 
         <section aria-labelledby="tips-h" className="min-w-0 flex-[999_1_560px]">
           <div className="flex flex-wrap items-baseline justify-between gap-3">
-            <h2 id="tips-h" className="font-display text-[40px] font-extrabold leading-tight">
+            <h2 id="tips-h" className="font-display text-[clamp(32px,4.5vw,40px)] font-extrabold leading-tight">
               Tips
             </h2>
             <Link href="/community" className="font-semibold text-link">

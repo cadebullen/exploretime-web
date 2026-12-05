@@ -6,7 +6,7 @@ export default function PageShell({ children, className = "", width = "max-w-[12
   return (
     <div className="flex min-h-screen flex-col bg-paper font-sans text-ink">
       <Navbar />
-      <main className={`mx-auto w-full ${width} px-8 pb-20 pt-10 ${className}`}>{children}</main>
+      <main className={`mx-auto w-full ${width} px-4 sm:px-8 pb-20 pt-10 ${className}`}>{children}</main>
       <Footer />
     </div>
   );

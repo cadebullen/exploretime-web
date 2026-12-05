@@ -76,7 +76,7 @@ export default function ReservePage() {
       </Link>
       <div className="mt-6 flex flex-wrap items-start gap-10">
         <div className="min-w-0 flex-[999_1_520px] space-y-8">
-          <section className="rounded-md bg-ink-surface p-7 text-[#F1F4F2]">
+          <section className="rounded-md bg-ink-surface p-5 sm:p-7 text-[#F1F4F2]">
             <p className="text-[#C7D2DD]">Book a table</p>
             <h1 className="mt-1 font-display text-[clamp(44px,6vw,64px)] font-extrabold leading-none">{place.name}</h1>
             <p className="mt-3 text-[#C7D2DD]">{place.address}</p>
@@ -103,7 +103,7 @@ export default function ReservePage() {
           </section>
 
           <section>
-            <h2 className="font-display text-[40px] font-extrabold leading-tight">Choose where to book</h2>
+            <h2 className="font-display text-[clamp(32px,4.5vw,40px)] font-extrabold leading-tight">Choose where to book</h2>
             <p className="text-ink-muted">
               Opens in a new tab. OpenTable gets your party size; pick the time
               and confirm there. Not every restaurant is on every service.

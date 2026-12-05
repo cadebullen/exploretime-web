@@ -26,7 +26,7 @@ export default function CommunityTripPage() {
       </div>
       <div className="mt-10 flex flex-wrap items-start gap-10">
         <section className="min-w-0 flex-[999_1_560px]">
-          <h2 className="font-display text-[40px] font-extrabold leading-tight">The plan, rated stop by stop</h2>
+          <h2 className="font-display text-[clamp(32px,4.5vw,40px)] font-extrabold leading-tight">The plan, rated stop by stop</h2>
           <ol className="mt-4 space-y-6">
             {days.map((d) => (
               <li key={d} className={card}>

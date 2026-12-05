@@ -107,11 +107,11 @@ export default function EditTripModal({ trip, onClose, onSave }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="edit-trip-h"
-        className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-md border border-line bg-surface p-6 text-ink shadow-pop space-y-5"
+        className="w-full max-w-md max-h-[92vh] overflow-y-auto rounded-md border border-line bg-surface p-4 text-ink shadow-pop space-y-5 sm:p-6"
       >
         {/* Header */}
         <div className="flex items-center justify-between">
-          <h2 id="edit-trip-h" className="font-display text-[40px] font-extrabold leading-none">
+          <h2 id="edit-trip-h" className="font-display text-[clamp(32px,4.5vw,40px)] font-extrabold leading-none">
             Edit trip
           </h2>
           <button

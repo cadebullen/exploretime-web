@@ -121,8 +121,8 @@ export default function ExplorePage() {
     <div className="flex min-h-screen flex-col bg-paper font-sans text-ink">
       <Navbar />
       <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-wrap items-stretch gap-0">
-        <aside aria-label="Map filters" className="flex-[1_1_320px] space-y-6 border-r border-line bg-surface px-8 py-8">
-          <h1 className="font-display text-[48px] font-extrabold leading-none">Explore the world</h1>
+        <aside aria-label="Map filters" className="flex-[1_1_320px] space-y-6 border-b border-line bg-surface px-4 py-8 sm:px-8 lg:border-b-0 lg:border-r">
+          <h1 className="font-display text-[clamp(40px,5vw,48px)] font-extrabold leading-none">Explore the world</h1>
           <div className="flex flex-col gap-1.5">
             <label htmlFor="place" className="text-sm font-semibold">Find one of your trips</label>
             <input id="place" type="search" value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="City or country" className={input} />
@@ -161,7 +161,7 @@ export default function ExplorePage() {
           </section>
         </aside>
 
-        <section aria-label="World map" className="relative min-h-[560px] flex-[999_1_600px] bg-[var(--lagoon-tint)]">
+        <section aria-label="World map" className="relative min-h-[420px] flex-[999_1_600px] sm:min-h-[560px] bg-[var(--lagoon-tint)]">
           {error ? (
             <p className="flex h-full items-center justify-center p-8 text-center text-ink-muted">{error}</p>
           ) : (
@@ -177,7 +177,7 @@ export default function ExplorePage() {
               <p className="text-sm text-ink-muted">
                 Your trip, {short(sel.startDate)} to {short(sel.endDate)}
               </p>
-              <h2 className="font-display text-[40px] font-black uppercase leading-none">{sel.destination.split(",")[0]}</h2>
+              <h2 className="font-display text-[clamp(32px,4.5vw,40px)] font-black uppercase leading-none">{sel.destination.split(",")[0]}</h2>
               <p className="mt-1 text-ink-muted">
                 {selStops} stop{selStops === 1 ? "" : "s"} planned.
               </p>

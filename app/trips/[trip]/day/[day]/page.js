@@ -406,13 +406,11 @@ export default function DayDetailsPage() {
 
   return (
     <div className="flex min-h-screen flex-col bg-paper font-sans text-ink">
-      <div className="print:hidden">
-        <Navbar />
-      </div>
+      <Navbar />
 
       {/* Trip band */}
       <div className="bg-lagoon text-[#F1F4F2]">
-        <div className="mx-auto max-w-[1280px] px-8 pt-2">
+        <div className="mx-auto max-w-[1280px] px-4 sm:px-8 pt-2">
           <TripTabs trip={trip} current="plan" />
           <div className="h-6" />
           <Link href="/home" className="font-semibold text-on-lagoon-muted no-underline hover:text-[#F1F4F2] print:hidden">
@@ -473,7 +471,7 @@ export default function DayDetailsPage() {
         </div>
       </div>
 
-      <main className="mx-auto w-full max-w-[1280px] px-8 pb-20 pt-10">
+      <main className="mx-auto w-full max-w-[1280px] px-4 sm:px-8 pb-20 pt-10">
         <DayActivities
           places={places}
           placesLoading={placesLoading}

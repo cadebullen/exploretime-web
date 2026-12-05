@@ -75,7 +75,7 @@ export default function CommunityPage() {
             <div className="mt-4 flex flex-wrap gap-5">
               <div className="flex-[1_1_240px]">
                 <p className="text-ink-muted">{p.sub}</p>
-                <h2 className="font-display text-[48px] font-black uppercase leading-[0.9]">{p.title}</h2>
+                <h2 className="font-display text-[clamp(36px,5.5vw,48px)] font-black uppercase leading-[0.9]">{p.title}</h2>
                 {p.items.length > 0 && (
                   <ol className="mt-3 list-decimal space-y-1 pl-5">
                     {p.items.map((it) => (

@@ -421,7 +421,7 @@ export default function DayActivities({
         <>
           <section aria-labelledby="plan-h">
             <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3">
-              <h2 id="plan-h" className="mr-auto font-display text-[40px] font-extrabold leading-tight">
+              <h2 id="plan-h" className="mr-auto font-display text-[clamp(32px,4.5vw,40px)] font-extrabold leading-tight">
                 {planTitle}
               </h2>
               <a href="#ideas-h" className="font-semibold text-link print:hidden">
@@ -481,7 +481,7 @@ export default function DayActivities({
           <section aria-labelledby="ideas-h" className="scroll-mt-6 space-y-8 print:hidden">
             <div className="flex flex-wrap items-end justify-between gap-3">
               <div>
-                <h2 id="ideas-h" className="font-display text-[40px] font-extrabold leading-tight">
+                <h2 id="ideas-h" className="font-display text-[clamp(32px,4.5vw,40px)] font-extrabold leading-tight">
                   Ideas for this day{city ? ` in ${city}` : ""}
                 </h2>
                 <p className="text-ink-muted">
