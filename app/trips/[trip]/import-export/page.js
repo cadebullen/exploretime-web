@@ -4,7 +4,8 @@ import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import TripShell from "@/components/TripShell";
 import { PlaceholderTag } from "@/components/Placeholder";
-import { addTrip, dayPath } from "@/lib/storage";
+import { dayPath } from "@/lib/storage";
+import { buildTripFile, importTripFile } from "@/lib/tripFile";
 import { tripDays, shortDate } from "@/lib/tripPlan";
 import { buildIcs } from "@/lib/dayExport";
 import { formatClock } from "@/lib/openingHours";
@@ -17,13 +18,6 @@ function download(name, text, type) {
   a.download = name;
   a.click();
   URL.revokeObjectURL(url);
-}
-
-// Every saved key that belongs to this trip (plans, starting points, notes,
-// checklist, budget…), so the trip can be backed up or moved.
-function tripKeys(trip) {
-  const tag = `:${trip.id}`;
-  return Object.keys(localStorage).filter((k) => k.includes(tag) && (k.endsWith(tag) || k.includes(`${tag}:`)));
 }
 
 // The design's "Import and export". Calendar, trip file and printing work
@@ -45,20 +39,12 @@ function ImportExport({ trip }) {
   };
 
   const exportFile = () => {
-    const data = Object.fromEntries(tripKeys(trip).map((k) => [k.replace(`:${trip.id}`, ""), JSON.parse(localStorage.getItem(k))]));
-    download(`${slugName}-exploretime.json`, JSON.stringify({ exploretime: 1, trip, data }, null, 2), "application/json");
+    download(`${slugName}-exploretime.json`, JSON.stringify(buildTripFile(trip), null, 2), "application/json");
   };
 
   const importFile = async (file) => {
     try {
-      const json = JSON.parse(await file.text());
-      if (json.exploretime !== 1 || !json.trip?.destination) throw new Error();
-      const { id: _old, ...fields } = json.trip;
-      const added = addTrip(fields);
-      for (const [k, v] of Object.entries(json.data ?? {})) {
-        const kind = k.split(":")[0];
-        localStorage.setItem(`${kind}:${added.id}${k.slice(kind.length)}`, JSON.stringify(v));
-      }
+      const added = importTripFile(JSON.parse(await file.text()));
       router.push(dayPath(added, 1));
     } catch {
       setMessage("That file isn't an ExploreTime trip file.");

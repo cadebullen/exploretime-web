@@ -9,6 +9,7 @@ import { getHomeCurrency, formatMoney } from "@/lib/prefs";
 import { allStops } from "@/lib/tripPlan";
 import { estimateSpend } from "@/lib/dayExport";
 import { getTravelers } from "@/lib/travelers";
+import { makeConverter, balances } from "@/lib/budget";
 import { btnPrimary, card, h1, h2, input, label } from "@/lib/ui";
 
 const CATEGORIES = ["Food and drink", "Activities", "Getting around", "Stays", "Shopping", "Other"];
@@ -48,14 +49,7 @@ function Budget({ trip, days }) {
     saveTripData(trip, "budget", next);
   };
 
-  // Converts between the trip's local currency and your home currency.
-  const convert = (amount, from, to) => {
-    if (from === to) return amount;
-    if (!rate) return null;
-    if (from === local && to === home) return amount * rate;
-    if (from === home && to === local) return amount / rate;
-    return null;
-  };
+  const convert = makeConverter(local, home, rate);
   const inShow = (e) => convert(e.amount, e.currency, show) ?? 0;
   const spent = data.expenses.reduce((n, e) => n + inShow(e), 0);
   const budgetShown = data.budget ? convert(data.budget, data.budgetCurrency, show) : null;
@@ -64,15 +58,7 @@ function Budget({ trip, days }) {
   const nameOf = (id) => people.find((p) => p.id === id)?.name ?? "Someone";
 
   // Settling up: each shared expense is split equally between everyone.
-  const balances = Object.fromEntries(people.map((p) => [p.id, 0]));
-  for (const e of data.expenses) {
-    const amt = inShow(e);
-    if (e.split && people.length > 1) {
-      const share = amt / people.length;
-      for (const p of people) balances[p.id] -= share;
-      balances[e.paidBy] = (balances[e.paidBy] ?? 0) + amt;
-    }
-  }
+  const owed = balances(data.expenses, people, inShow);
 
   return (
     <div className="space-y-8">
@@ -273,12 +259,12 @@ function Budget({ trip, days }) {
                 {people.map((p) => (
                   <li key={p.id} className="flex justify-between border-b border-line py-2.5 last:border-0">
                     <span>{p.name}</span>
-                    <strong className={balances[p.id] < -0.005 ? "text-marigold-ink" : ""}>
-                      {Math.abs(balances[p.id]) < 0.005
+                    <strong className={owed[p.id] < -0.005 ? "text-marigold-ink" : ""}>
+                      {Math.abs(owed[p.id]) < 0.005
                         ? "Even"
-                        : balances[p.id] > 0
-                          ? `Gets back ${formatMoney(balances[p.id], show)}`
-                          : `Owes ${formatMoney(-balances[p.id], show)}`}
+                        : owed[p.id] > 0
+                          ? `Gets back ${formatMoney(owed[p.id], show)}`
+                          : `Owes ${formatMoney(-owed[p.id], show)}`}
                     </strong>
                   </li>
                 ))}
