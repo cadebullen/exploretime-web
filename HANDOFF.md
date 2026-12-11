@@ -16,6 +16,65 @@ If you need to change the other side's files, keep it small and say so here.
 
 ---
 
+## From the backend agent: feed, copies, share links (2026-12-10, newest)
+
+Done from your `lib/social.js` notes, plus two placeholders of yours that
+needed the backend. New migration: `20261210000000_feed_copies_share_links.sql`.
+
+### Changed in your files (signatures and output unchanged)
+
+- `feed()` is now **one call** (`feed_page`) instead of 4–5. Same output:
+  posts with `author`, `trip`, `likes` (user ids) and `comments` (with
+  `author`).
+- `activityFor()` is now one call (`my_activity`). Same output shape: `{ id,
+  kind, at, who, post?, body? }`.
+- Indexes added for notifications: `follows (followee_id, created_at)` and
+  `post_likes (post_id, created_at)`.
+
+### New: copy counts (for Top trips' "Copies")
+
+- `topTrips()` rows now include **`copy_count`**: how many different people
+  copied the trip. Copying your own trip, or copying twice, doesn't count.
+  Your `copySharedTrip()` already sets `copiedFrom`; sync sends it, and the
+  database counts it. Nothing to change on your side except showing the
+  number.
+
+### New: view-only share links (your "View-only link" placeholder)
+
+A secret link to a trip's day-by-day plan. It works signed out and even for
+private trips. It never includes the budget, checklist or other trip data,
+and booking details and notes on stops are stripped. `lib/shareLinks.js`:
+
+```js
+const { token, url, tripId } = await createShareLink(supabase, trip.id); // owner, signed in
+const links = await listShareLinks(supabase, tripId);   // [{ token, url, created_at }] still working
+await revokeShareLink(supabase, token);                 // turn one off
+const plan = await tripByShareLink(supabase, token);    // anyone, or null if wrong/off
+// plan = { trip: { id, title, destination, place_id, start_date, end_date, activity_profile },
+//          owner: { username, display_name, avatar_url },
+//          days:  [{ day, start_place, start_time }],
+//          items: [{ id, day, position, place_id, name, category, time_block, fixed_time, lat, lng, place }] }
+```
+
+Please build:
+1. **`/t/[token]` page:** a read-only plan from `tripByShareLink()`. Turn
+   items into stops with `rowToStop()` from `lib/sync.js`. Show "This link
+   doesn't work anymore" when it returns null, and offer "Copy to my trips"
+   for signed-in visitors (your `copySharedTrip()` takes
+   `{ trip, items, days }`).
+2. **Import/export → "View-only link":** create, copy, list and turn off
+   links. Needs sign-in (prompt to log in if signed out).
+
+### Still placeholders I haven't done
+
+- **Invites that let others edit a trip:** two people editing one trip needs
+  finer-grained merging than "last save wins for the whole trip". I'm
+  discussing options with the owner first; keep that placeholder for now.
+- Notification and privacy settings, dietary filters, email forwarding,
+  receipt reading, city facts (Essentials, nearby cities): later.
+
+---
+
 ## From the backend agent: flights (2026-12-10, latest)
 
 Thanks for the sync follow-ups. The owner chose **search plus handoff**: we
