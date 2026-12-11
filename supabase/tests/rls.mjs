@@ -254,6 +254,45 @@ console.log("\n— View-only share links");
   await expectError("owners can't change a link's trip", B, `update public.trip_share_links set trip_id = gen_random_uuid() where token='${token}'`);
 }
 
+console.log("\n— Per-change saving");
+{
+  const mk = (await as(C, `select public.sync_trip('{"legacy_id":"trip_pc","destination":"Rome","start_date":"2027-06-01","end_date":"2027-06-03"}',
+    '[]', '[{"day":"2027-06-01","client_key":"ChIJa#0","position":0,"place_id":"ChIJa","name":"Colosseum","place":{"id":"ChIJa","name":"Colosseum"}},{"day":"2027-06-01","client_key":"ChIJb#0","position":1,"place_id":"ChIJb","name":"Forum","place":{"id":"ChIJb","name":"Forum"}}]') id`)).rows[0].id;
+  const items0 = (await as(C, `select id, client_key from public.trip_items where trip_id='${mk}' order by position`)).rows;
+  const t0 = (await as(C, `select updated_at from public.trips where id='${mk}'`)).rows[0].updated_at;
+
+  // Device 1 edits the Colosseum; device 2 adds a stop. Neither sends the whole trip.
+  await as(C, `select public.apply_trip_changes('${mk}', p_items => '[{"day":"2027-06-01","client_key":"ChIJa#0","position":0,"place_id":"ChIJa","name":"Colosseum (8am)","place":{"id":"ChIJa","name":"Colosseum (8am)"}}]')`);
+  const r = (await as(C, `select public.apply_trip_changes('${mk}', p_items => '[{"day":"2027-06-02","client_key":"ChIJc#0","position":0,"place_id":"ChIJc","name":"Vatican","place":{"id":"ChIJc","name":"Vatican"}}]', p_data => '[{"kind":"checklist","value":{"done":{"tickets":true}}}]') r`)).rows[0].r;
+  const rows = (await as(C, `select id, client_key, name from public.trip_items where trip_id='${mk}' order by day, position`)).rows;
+  const ok = rows.length === 3 && rows[0].name === "Colosseum (8am)" && rows[0].id === items0[0].id && rows[2].name === "Vatican";
+  if (!ok) fails++;
+  console.log(`${ok ? "✓" : "✗"} edits to different stops both survive, ids kept`);
+  const gotId = r.items.length === 1 && r.items[0].client_key === "ChIJc#0" && r.items[0].id === rows[2].id;
+  if (!gotId) fails++;
+  console.log(`${gotId ? "✓" : "✗"} returns the new stop's id`);
+  const bumped = Date.parse(r.updated_at) >= Date.parse(t0);
+  if (!bumped) fails++;
+  console.log(`${bumped ? "✓" : "✗"} a stop change bumps the trip's updated_at (for live updates)`);
+
+  await as(C, `select public.apply_trip_changes('${mk}', p_item_deletes => array['${items0[1].id}']::uuid[], p_data_deletes => array['checklist'],
+    p_days => '[{"day":"2027-06-01","start_place":{"name":"Hotel"},"start_time":540,"meta":{"startTime":540}}]',
+    p_trip => '{"destination":"Rome, Italy","start_date":"2027-06-01","end_date":"2027-06-04","client":{"id":"trip_pc","destination":"Rome, Italy"}}',
+    p_profile => '{"vibe":"chill"}', p_profile_set => true)`);
+  const after = (await as(C, `select t.destination, t.end_date::text e, t.activity_profile->>'vibe' v, t.visibility,
+    (select count(*)::int from public.trip_items where trip_id=t.id) n,
+    (select count(*)::int from public.trip_data where trip_id=t.id) d,
+    (select start_time from public.trip_days where trip_id=t.id) st
+    from public.trips t where id='${mk}'`)).rows[0];
+  const ok2 = after.destination === "Rome, Italy" && after.e === "2027-06-04" && after.v === "chill" && after.n === 2 && after.d === 0 && after.st === 540 && after.visibility === "private";
+  if (!ok2) fails++;
+  console.log(`${ok2 ? "✓" : "✗"} deletes, days, trip fields and trip style apply; visibility untouched`);
+
+  await expectError("others can't change your trip", B, `select public.apply_trip_changes('${mk}', p_data => '[{"kind":"x","value":1}]')`);
+  await expectError("signed-out can't either", null, `select public.apply_trip_changes('${mk}')`);
+  await expectRows("…or touch its stops directly", B, `update public.trip_items set name='x' where trip_id='${mk}' returning id`, 0);
+}
+
 console.log("\n— Cascade");
 await db.exec(`delete from auth.users where id='${A}'`);
 const left = await db.query(`select count(*)::int n from public.trips where owner_id = '${A}'`);
