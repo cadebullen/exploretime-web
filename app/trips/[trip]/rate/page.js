@@ -67,7 +67,7 @@ export default function RateTripPage() {
     <div className="flex min-h-screen flex-col bg-paper font-sans text-ink">
       <Navbar />
       <section className="bg-berry text-[#F1F4F2]">
-        <div className="mx-auto max-w-[1280px] px-4 sm:px-8 pb-8 pt-9">
+        <div className="mx-auto max-w-[1280px] min-[1800px]:max-w-[1600px] px-4 sm:px-8 pb-8 pt-9">
           <p className="text-lg">
             {first.toLocaleDateString("en-US", { month: "short", day: "numeric" })} to{" "}
             {last.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" })}
@@ -75,7 +75,7 @@ export default function RateTripPage() {
           <p className="mt-2 font-display text-[clamp(56px,8vw,88px)] font-black uppercase leading-[0.8]">{city}</p>
         </div>
       </section>
-      <main className="mx-auto flex w-full max-w-[1280px] flex-wrap items-start gap-12 px-4 sm:px-8 pb-20 pt-10">
+      <main className="mx-auto flex w-full max-w-[1280px] min-[1800px]:max-w-[1600px] flex-wrap items-start gap-12 px-4 sm:px-8 pb-20 pt-10">
         <div className="min-w-0 flex-[999_1_560px]">
           <h1 className="font-display text-[clamp(44px,6vw,64px)] font-extrabold leading-none">How was it?</h1>
           <p className="mt-3 max-w-[60ch] leading-relaxed text-ink-muted">
@@ -150,7 +150,7 @@ export default function RateTripPage() {
                   return;
                 }
               }
-              router.push("/home");
+              router.push("/trips");
             }}
           >
             <h2 className={h2}>

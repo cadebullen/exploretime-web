@@ -9,9 +9,9 @@ export default function Home() {
   useEffect(() => {
     const done = localStorage.getItem("onboardingComplete");
     if (done === "true") {
-      router.replace("/home");
+      router.replace("/trips");
     } else {
-      router.replace("/onboarding");
+      router.replace("/trips/new");
     }
   }, [router]);
 

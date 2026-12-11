@@ -11,7 +11,7 @@ export default function OldDayRedirect() {
 
   useEffect(() => {
     const trip = getActiveTrip();
-    router.replace(trip ? dayPath(trip, params.day) : "/onboarding");
+    router.replace(trip ? dayPath(trip, params.day) : "/trips/new");
   }, [params.day, router]);
 
   return null;

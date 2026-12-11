@@ -207,7 +207,7 @@ export default function SettingsPage() {
                       Object.keys(localStorage)
                         .filter((k) => !keep.includes(k) && !k.startsWith("sync:"))
                         .forEach((k) => localStorage.removeItem(k));
-                      window.location.assign("/onboarding");
+                      window.location.assign("/trips/new");
                     }}
                     className="min-h-11 rounded-full bg-danger px-5 font-bold text-white"
                   >

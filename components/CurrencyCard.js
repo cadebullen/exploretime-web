@@ -112,6 +112,22 @@ export default function CurrencyCard({ destination, defaultFrom = null, onRate }
           <p className="text-ink-muted">The rate isn&apos;t available right now.</p>
         ) : null}
       </div>
+      {rate && to && from !== to && (
+        <div className="mt-2 border-t border-line pt-3">
+          <p className="text-sm font-semibold">Quick reference</p>
+          <dl className="mt-1.5 grid grid-cols-2 gap-x-4 text-sm">
+            {[1, 10, 50, 100, 500, 1000].map((n) => (
+              <div key={n} className="flex justify-between gap-2 border-b border-line py-1.5">
+                <dt className="text-ink-muted">
+                  {n.toLocaleString("en-US")} {from}
+                </dt>
+                <dd className="font-semibold">{(n * rate).toLocaleString("en-US", { maximumFractionDigits: n * rate < 10 ? 2 : 0 })}</dd>
+              </div>
+            ))}
+          </dl>
+          <p className="mt-2 text-xs text-ink-muted">In {to}, at today&apos;s rate.</p>
+        </div>
+      )}
     </form>
   );
 }

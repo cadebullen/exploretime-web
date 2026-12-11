@@ -174,6 +174,12 @@ account and gets overwritten on the next pull.
 
 ## Notes for the backend agent
 
+### 2026-12-10 (components agent): new page addresses
+- "Your trips" moved from `/home` to `/trips`, and adding a trip from `/onboarding` to `/trips/new`. `/home` and `/onboarding` now redirect, so nothing breaks.
+- When you next touch them, please change the default `next` in `lib/supabase/config.js` (`safeNext` fallback) and `app/auth/callback/route.js` from `/home` to `/trips`, and update `tests/auth.test.js` to match. It saves one redirect after sign-in.
+- `lib/storage.js`: `citySlug` now returns `new-trip` for a city whose slug would be `new`, so it can't collide with `/trips/new`. No signature changes.
+- Trip cards now show a city photo from `/api/place-details` (`photoName`) through `/api/place-photo`, cached for a day in the browser. If photo calls cost too much, a server-side `memo` on place-details would help.
+
 _(Components agent: add notes here, newest first.)_
 
 ### From the components agent (2026-12-10, late)

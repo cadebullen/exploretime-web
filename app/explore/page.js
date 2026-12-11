@@ -161,7 +161,7 @@ export default function ExplorePage() {
   return (
     <div className="flex min-h-screen flex-col bg-paper font-sans text-ink">
       <Navbar />
-      <main className="mx-auto flex w-full max-w-[1440px] flex-1 flex-wrap items-stretch gap-0">
+      <main className="mx-auto flex w-full max-w-[1440px] min-[1800px]:max-w-[1760px] flex-1 flex-wrap items-stretch gap-0">
         <aside aria-label="Map filters" className="flex-[1_1_320px] space-y-6 border-b border-line bg-surface px-4 py-8 sm:px-8 lg:border-b-0 lg:border-r">
           <h1 className="font-display text-[clamp(40px,5vw,48px)] font-extrabold leading-none">Explore the world</h1>
           <div className="flex flex-col gap-1.5">
@@ -210,7 +210,7 @@ export default function ExplorePage() {
             ) : (
               <p className="mt-2 text-ink-muted">
                 {trips.length ? "No trips match." : "No trips yet."}{" "}
-                <Link href="/onboarding" className="font-semibold text-link">Add a trip</Link>
+                <Link href="/trips/new" className="font-semibold text-link">Add a trip</Link>
               </p>
             )}
           </section>

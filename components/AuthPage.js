@@ -15,7 +15,7 @@ export default function AuthPage({ mode, children }) {
   return (
     <div className="flex min-h-screen flex-col bg-paper font-sans text-ink">
       <Navbar />
-      <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 py-6 sm:px-8 sm:py-10">
+      <main className="mx-auto w-full max-w-[1280px] min-[1800px]:max-w-[1600px] flex-1 px-4 py-6 sm:px-8 sm:py-10">
         <div className="flex flex-wrap items-stretch overflow-hidden rounded-md border border-line">
         <section className="flex flex-[1_1_380px] flex-col justify-end bg-lagoon p-6 sm:p-10 text-[#F1F4F2]">
           <p className="font-display text-[clamp(56px,8vw,96px)] font-black uppercase leading-[0.82]">
@@ -63,7 +63,7 @@ export default function AuthPage({ mode, children }) {
             </>
           )}
           <p className="mt-6">
-            <Link href="/home" className="font-bold text-link">Keep planning without an account</Link>
+            <Link href="/trips" className="font-bold text-link">Keep planning without an account</Link>
           </p>
           <p className="mt-2 text-ink-muted">
             {signup ? "Already have an account? " : "New to ExploreTime? "}

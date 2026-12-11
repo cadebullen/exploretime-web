@@ -1,9 +1,12 @@
 "use client";
 
+import { useState } from "react";
 import { formatTemp, useTempUnit } from "@/lib/units";
+import { useCityPhoto } from "@/lib/useCityPhoto";
 
-// A trip on the home page: one solid color, dates and length on top, the city
-// in big display type, and Open plan / Edit. Clicking the card shows that
+// A trip on the home page: a photo of the city tinted with the card's color
+// (or the solid color while it loads), dates and length on top, the city in
+// big display type, and Open plan / Edit. Clicking the card shows that
 // trip's details below.
 const COLORS = [
   { bg: "#0B6E6E", fg: "#F1F4F2", btnBg: "#F1F4F2", btnFg: "#0B6E6E", edge: "#9CCFCB" },
@@ -43,6 +46,8 @@ export default function HomeTripCard({
   onRate = null, // past trips: open the rating page
 }) {
   const [unit] = useTempUnit();
+  const photo = useCityPhoto(trip.placeId);
+  const [photoOk, setPhotoOk] = useState(true);
   const c = past ? PAST : COLORS[index % COLORS.length];
   const parts = trip.destination.split(",").map((s) => s.trim());
   const city = parts[0];
@@ -65,12 +70,20 @@ export default function HomeTripCard({
     <article
       role="listitem"
       onClick={onSelect}
-      className={`flex h-[420px] w-[320px] shrink-0 cursor-pointer snap-start flex-col justify-between rounded-md p-6 ${
+      className={`relative isolate flex h-[420px] w-[320px] shrink-0 cursor-pointer snap-start flex-col justify-between overflow-hidden rounded-md p-6 ${
         selected ? "outline outline-[3px] outline-offset-[3px] outline-marigold" : ""
       }`}
       style={{ background: c.bg, color: c.fg }}
       aria-current={selected ? "true" : undefined}
     >
+      {photo && photoOk && (
+        <>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={photo} alt="" loading="lazy" onError={() => setPhotoOk(false)} className="absolute inset-0 -z-10 h-full w-full object-cover" />
+          {/* Tint in the card's color so the text stays readable. */}
+          <span aria-hidden="true" className="absolute inset-0 -z-10" style={{ background: `linear-gradient(180deg, ${c.bg}E6 0%, ${c.bg}66 32%, ${c.bg}80 55%, ${c.bg}F2 100%)` }} />
+        </>
+      )}
       <div className="flex justify-between text-[15px] font-medium">
         <span>{dateRange(trip.startDate, trip.endDate)}</span>
         <span>

@@ -92,7 +92,7 @@ export default function RecommendationsPage() {
       <PageShell>
         <h1 className={h1}>Ideas for your trip</h1>
         <p className="mt-3 text-ink-muted">Add a trip first, and ideas that fit your style show up here.</p>
-        <Link href="/onboarding" className={`${btnOutline} mt-5`}>Add a trip</Link>
+        <Link href="/trips/new" className={`${btnOutline} mt-5`}>Add a trip</Link>
       </PageShell>
     );
   }

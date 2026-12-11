@@ -12,7 +12,7 @@ import AccountMenu from "@/components/AccountMenu";
 // links, or your account menu when you're signed in. Below 1280px it
 // all moves into a menu, since it doesn't fit on one row.
 const LINKS = [
-  { href: "/home", label: "Trips", match: ["/home", "/trips", "/onboarding"] },
+  { href: "/trips", label: "Trips", match: ["/trips"] },
   { href: "/explore", label: "Explore map", match: ["/explore"] },
   { href: "/community", label: "Community", match: ["/community", "/top-trips", "/profile"] },
   { href: "/recommendations", label: "Recommendations", match: ["/recommendations"] },
@@ -85,9 +85,9 @@ export default function Navbar() {
 
   return (
     <header className="sticky top-0 z-50 bg-header font-sans text-[#F1F4F2] print:hidden">
-      <div className="mx-auto flex max-w-[1280px] items-center gap-3.5 px-4 py-3 sm:px-8 sm:py-3.5">
+      <div className="mx-auto flex max-w-[1280px] min-[1800px]:max-w-[1600px] items-center gap-3.5 px-4 py-3 sm:px-8 sm:py-3.5">
         <Link
-          href="/home"
+          href="/trips"
           className="font-display text-[28px] font-black leading-none text-[#F1F4F2] no-underline sm:text-[32px]"
         >
           ExploreTime

@@ -12,7 +12,7 @@ export default function Error({ reset }) {
       <p className="mt-3 text-ink-muted">Your trips are still saved. Try again, or go back to your trips.</p>
       <div className="mt-6 flex flex-wrap gap-3">
         <button type="button" onClick={reset} className={btnPrimary}>Try again</button>
-        <Link href="/home" className={btnOutline}>Go to your trips</Link>
+        <Link href="/trips" className={btnOutline}>Go to your trips</Link>
       </div>
     </PageShell>
   );

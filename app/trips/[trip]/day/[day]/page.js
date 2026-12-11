@@ -13,6 +13,7 @@ import WeatherIcon from "@/components/WeatherIcon";
 import EditTripModal from "@/components/EditTripModal";
 import TripTabs from "@/components/TripTabs";
 import ShareTripModal from "@/components/ShareTripModal";
+import { DeviceOnlyBanner } from "@/components/States";
 import { SYNCED_EVENT } from "@/lib/sync";
 import { countryFor } from "@/lib/countries";
 import DayActivities from "@/components/DayActivities";
@@ -49,6 +50,7 @@ export default function DayDetailsPage() {
   const [travel, setTravel] = useState({ travelMode: "BEST", legModes: {} });
   const [plannedCounts, setPlannedCounts] = useState({}); // day number -> stops
   const [dayWeather, setDayWeather] = useState(undefined); // undefined = loading, null = no forecast
+  const [weatherTry, setWeatherTry] = useState(0); // bumped by "Try again"
   const [plannedElsewhere, setPlannedElsewhere] = useState({}); // place id -> [day numbers]
   const [profile, setProfile] = useState(null);
   const [places, setPlaces] = useState([]);
@@ -64,7 +66,7 @@ export default function DayDetailsPage() {
     const load = () => {
     const t = findTripBySlug(slug);
     if (!t) {
-      router.replace("/home");
+      router.replace("/trips");
       return;
     }
     setActiveTrip(t.id);
@@ -75,7 +77,7 @@ export default function DayDetailsPage() {
       dayNumber < 1 ||
       dayNumber > allDays.length
     ) {
-      router.replace("/home");
+      router.replace("/trips");
       return;
     }
 
@@ -143,7 +145,7 @@ export default function DayDetailsPage() {
     return () => {
       cancelled = true;
     };
-  }, [trip, selectedDay]);
+  }, [trip, selectedDay, weatherTry]);
 
   // Real places for the trip's destination, based on the chosen interests.
   const interestsKey = (profile?.interests ?? []).join(",");
@@ -394,7 +396,12 @@ export default function DayDetailsPage() {
             </div>
           </div>
         ) : (
-          <p className="text-ink-muted">The weather isn&apos;t available right now.</p>
+          <div role="status">
+            <p className="text-ink-muted">The forecast didn&apos;t load. Your plan is saved; only the weather is missing.</p>
+            <button type="button" onClick={() => setWeatherTry((n) => n + 1)} className="mt-3 min-h-11 rounded-full border border-link px-5 font-bold text-link hover:bg-lagoon-tint">
+              Try again
+            </button>
+          </div>
         )}
         {dayWeather?.kind === "typical" && (
           <p className="mt-3 text-sm text-ink-muted">
@@ -417,10 +424,10 @@ export default function DayDetailsPage() {
 
       {/* Trip band */}
       <div className="bg-lagoon text-[#F1F4F2]">
-        <div className="mx-auto max-w-[1280px] px-4 sm:px-8 pt-2">
+        <div className="mx-auto max-w-[1280px] min-[1800px]:max-w-[1600px] px-4 sm:px-8 pt-2">
           <TripTabs trip={trip} current="plan" />
           <div className="h-6" />
-          <Link href="/home" className="font-semibold text-on-lagoon-muted no-underline hover:text-[#F1F4F2] print:hidden">
+          <Link href="/trips" className="font-semibold text-on-lagoon-muted no-underline hover:text-[#F1F4F2] print:hidden">
             Back to all trips
           </Link>
           <div className="mt-2 flex flex-wrap items-end justify-between gap-5">
@@ -485,7 +492,8 @@ export default function DayDetailsPage() {
         </div>
       </div>
 
-      <main className="mx-auto w-full max-w-[1280px] px-4 sm:px-8 pb-20 pt-10">
+      <main className="mx-auto w-full max-w-[1280px] min-[1800px]:max-w-[1600px] px-4 sm:px-8 pb-20 pt-10">
+        <DeviceOnlyBanner city={trip.destination.split(",")[0]} />
         <DayActivities
           places={places}
           placesLoading={placesLoading}
