@@ -3,6 +3,9 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import TripShell from "@/components/TripShell";
+import PostCard from "@/components/PostCard";
+import { useAuth } from "@/components/AuthProvider";
+import { feed } from "@/lib/social";
 import { localTimeFor } from "@/components/GoodToKnow";
 import { PlaceholderTag } from "@/components/Placeholder";
 import { countryFor, currencyName } from "@/lib/countries";
@@ -21,6 +24,12 @@ function Essentials({ trip, days }) {
   const weather = useDayWeather(trip, days[0]?.date);
   const time = localTimeFor(weather?.timezone);
   const [tips, setTips] = useState([]);
+  const { supabase } = useAuth();
+  const [shared, setShared] = useState([]); // posts about this city from Community
+  useEffect(() => {
+    if (!supabase) return;
+    feed(supabase, { destination: city, limit: 5 }).then(setShared).catch(() => setShared([]));
+  }, [supabase, city]);
   const [topic, setTopic] = useState("All");
   const [draft, setDraft] = useState({ topic: TOPICS[0], text: "" });
   useEffect(() => setTips(getTripData(trip, "tips", [])), [trip]);
@@ -106,8 +115,7 @@ function Essentials({ trip, days }) {
             </Link>
           </div>
           <p className="text-ink-muted">
-            Your own notes for this trip. Tips from other travelers will show
-            here once Community is connected.
+            Your own notes for this trip{supabase ? ", then what other travelers posted about " + city : ""}.
           </p>
 
           <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filter by topic">
@@ -149,6 +157,17 @@ function Essentials({ trip, days }) {
               No tips{topic === "All" ? "" : ` about ${topic.toLowerCase()}`} yet. Add
               something you want to remember.
             </p>
+          )}
+
+          {shared.length > 0 && (
+            <div className="mt-8">
+              <h3 className="text-lg font-bold">From travelers in Community</h3>
+              <div className="mt-3 space-y-4">
+                {shared.map((p) => (
+                  <PostCard key={p.id} post={p} />
+                ))}
+              </div>
+            </div>
           )}
 
           <form

@@ -1,10 +1,13 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { PlaceholderTag } from "@/components/Placeholder";
+import Link from "next/link";
+import { useAuth } from "@/components/AuthProvider";
+import { shareTrip } from "@/lib/shareTrip";
+import { createPost } from "@/lib/social";
 import { getTripData, saveTripData } from "@/lib/storage";
 import { useTripPage } from "@/lib/useTripPage";
 import { tripDays, shortDate } from "@/lib/tripPlan";
@@ -37,6 +40,11 @@ export default function RateTripPage() {
   const router = useRouter();
   const data = useTripPage();
   const [r, setR] = useState(null);
+  const params = useParams();
+  const { configured, supabase, user } = useAuth();
+  const [postIt, setPostIt] = useState(false);
+  const [posting, setPosting] = useState(false);
+  const [postError, setPostError] = useState(null);
   const [days, setDays] = useState([]);
   useEffect(() => {
     if (!data) return;
@@ -119,28 +127,51 @@ export default function RateTripPage() {
         <aside className="flex min-w-0 flex-[1_1_320px] flex-col gap-5">
           <form
             className={`${card} space-y-4`}
-            onSubmit={(e) => {
+            onSubmit={async (e) => {
               e.preventDefault();
               update(r);
+              if (postIt && user) {
+                setPosting(true);
+                try {
+                  const cloudId = await shareTrip(supabase, user.id, trip.id, "public");
+                  const top = stops.filter((s) => (r.stops[s.id] ?? 0) >= 4).slice(0, 3).map((s) => s.name);
+                  await createPost(supabase, user.id, {
+                    body: r.note.trim() || `My plan for ${city}, rated stop by stop.${top.length ? ` Don't miss ${top.join(", ")}.` : ""}`,
+                    tripId: cloudId,
+                    destination: trip.destination,
+                    placeId: trip.placeId ?? null,
+                    tags: ["trip"],
+                  });
+                  router.push(`/community/trip/${cloudId}`);
+                  return;
+                } catch {
+                  setPosting(false);
+                  setPostError("Your ratings are saved, but posting didn't work. Try again.");
+                  return;
+                }
+              }
               router.push("/home");
             }}
           >
             <h2 className={h2}>
               {rated} of {stops.length} stops rated
             </h2>
-            <div className="rounded-md border-2 border-dashed border-field-border p-3.5">
-              <PlaceholderTag />
-              <label className="mt-3 flex items-start gap-2.5 text-ink-muted">
-                <input type="checkbox" disabled className="mt-1 h-5 w-5" />
-                Show my ratings in Community and on each place&apos;s page
+            {user ? (
+              <label className="flex items-start gap-2.5">
+                <input type="checkbox" checked={postIt} onChange={(e) => setPostIt(e.target.checked)} className="mt-1 h-5 w-5 accent-[var(--lagoon)]" />
+                <span>
+                  Also post this trip to Community as a plan others can copy
+                  <span className="block text-sm text-ink-muted">Makes the plan visible to everyone. Your note above becomes the post.</span>
+                </span>
               </label>
-              <label className="mt-2 flex items-start gap-2.5 text-ink-muted">
-                <input type="checkbox" disabled className="mt-1 h-5 w-5" />
-                Also post this trip as a plan others can copy
-              </label>
-            </div>
-            <button type="submit" className={`${btnPrimary} w-full`}>
-              Save ratings
+            ) : configured ? (
+              <p className="text-sm text-ink-muted">
+                <Link href={`/login?next=${encodeURIComponent(`/trips/${params.trip}/rate`)}`} className="font-semibold text-link">Log in</Link> to post this trip to Community.
+              </p>
+            ) : null}
+            {postError && <p role="alert" className="font-semibold text-danger">{postError}</p>}
+            <button type="submit" disabled={posting} className={`${btnPrimary} w-full`}>
+              {posting ? "Posting…" : postIt && user ? "Save and post" : "Save ratings"}
             </button>
             <p className="text-sm text-ink-muted">You can change a rating any time.</p>
           </form>

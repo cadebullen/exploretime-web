@@ -4,11 +4,12 @@ import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import PageShell from "@/components/PageShell";
+import { useAuth } from "@/components/AuthProvider";
 import { getTrips, getTripData, dayPath, tripPath } from "@/lib/storage";
 import { allStops, shortDate } from "@/lib/tripPlan";
 import { btnInk, h1, input } from "@/lib/ui";
 
-const TABS = ["All", "Trips", "Places", "Notes"];
+const TABS = ["All", "Trips", "Places", "Notes", "Community", "People"];
 
 // The design's search results, over what's saved in this browser: your
 // trips, the places in your plans, and your notes and tips.
@@ -41,11 +42,39 @@ function Search() {
     setIndex(items);
   }, []);
 
+  // Other travelers: public trips, posts and people (when accounts are on).
+  const { supabase } = useAuth();
+  const [remote, setRemote] = useState([]);
+  useEffect(() => {
+    const s = term.trim();
+    if (!supabase || s.length < 2) return setRemote([]);
+    let cancelled = false;
+    const like = `%${s.replace(/[%_,()]/g, " ")}%`;
+    Promise.all([
+      supabase.from("trips").select("id, destination, start_date, end_date, owner_id").neq("visibility", "private").ilike("destination", like).order("created_at", { ascending: false }).limit(10),
+      supabase.from("posts").select("id, body, destination, author_id, trip_id").or(`body.ilike.${like},destination.ilike.${like}`).order("created_at", { ascending: false }).limit(10),
+      supabase.from("profiles").select("id, username, display_name, home_city").or(`username.ilike.${like},display_name.ilike.${like}`).limit(10),
+    ])
+      .then(([trips, posts, people]) => {
+        if (cancelled) return;
+        const snippet = (t) => (t.length > 90 ? `${t.slice(0, 87)}…` : t);
+        setRemote([
+          ...(trips.data ?? []).map((t) => ({ group: "Community", title: `${t.destination.split(",")[0]} trip`, meta: `Shared trip, ${t.start_date} to ${t.end_date}`, href: `/community/trip/${t.id}` })),
+          ...(posts.data ?? []).map((p) => ({ group: "Community", title: snippet(p.body), meta: `Post${p.destination ? ` about ${p.destination.split(",")[0]}` : ""}`, href: p.trip_id ? `/community/trip/${p.trip_id}` : "/community" })),
+          ...(people.data ?? []).filter((p) => p.username).map((p) => ({ group: "People", title: p.display_name || `@${p.username}`, meta: [`@${p.username}`, p.home_city].filter(Boolean).join(", "), href: `/u/${p.username}` })),
+        ]);
+      })
+      .catch(() => !cancelled && setRemote([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [supabase, term]);
+
   const results = useMemo(() => {
     const s = term.trim().toLowerCase();
     if (!s) return [];
-    return index.filter((it) => `${it.title} ${it.meta} ${it.text ?? ""}`.toLowerCase().includes(s));
-  }, [index, term]);
+    return [...index.filter((it) => `${it.title} ${it.meta} ${it.text ?? ""}`.toLowerCase().includes(s)), ...remote];
+  }, [index, term, remote]);
   const shown = tab === "All" ? results : results.filter((r) => r.group === tab);
   const groups = TABS.slice(1).map((g) => [g, shown.filter((r) => r.group === g)]).filter(([, l]) => l.length);
 
@@ -101,9 +130,8 @@ function Search() {
       ))}
       {term.trim() && !results.length && (
         <p className="mt-6 text-ink-muted">
-          Nothing in your trips matches. Search covers your trips, the places in
-          your plans, and your notes. Searching other travelers&apos; trips needs
-          Community, coming later.
+          Nothing matches. Search covers your trips, the places in your plans,
+          your notes{supabase ? ", and trips, posts and people shared in Community" : ""}.
         </p>
       )}
     </PageShell>
