@@ -1,5 +1,7 @@
 import { Big_Shoulders, Figtree } from "next/font/google";
 import "./globals.css";
+import AuthProvider from "@/components/AuthProvider";
+import CloudSync from "@/components/CloudSync";
 
 // Design system fonts: Big Shoulders for city names, titles and big numbers;
 // Figtree for everything else. Google merged Big Shoulders Display into Big
@@ -41,7 +43,12 @@ export default function RootLayout({ children }) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="min-h-full flex flex-col">{children}</body>
+      <body className="min-h-full flex flex-col">
+        <AuthProvider>
+          <CloudSync />
+          {children}
+        </AuthProvider>
+      </body>
     </html>
   );
 }

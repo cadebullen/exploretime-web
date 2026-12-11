@@ -5,10 +5,11 @@ import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import TempToggle from "@/components/TempToggle";
 import ThemeToggle from "@/components/ThemeToggle";
+import AccountMenu from "@/components/AccountMenu";
 
 // Site header from the design: navy in both themes, display-type logo, main
 // links with a marigold underline on the current page, search, and the guest
-// links (accounts aren't built yet, so everyone is a guest). Below 1280px it
+// links, or your account menu when you're signed in. Below 1280px it
 // all moves into a menu, since it doesn't fit on one row.
 const LINKS = [
   { href: "/home", label: "Trips", match: ["/home", "/trips", "/onboarding"] },
@@ -82,17 +83,6 @@ export default function Navbar() {
     </form>
   );
 
-  const account = (
-    <div className="flex items-center gap-2">
-      <Link href="/login" className="whitespace-nowrap px-3.5 py-3 font-semibold text-[#F1F4F2] no-underline">
-        Log in
-      </Link>
-      <Link href="/signup" className="whitespace-nowrap rounded-full bg-marigold px-5 py-3 font-bold text-[#132238] no-underline">
-        Create account
-      </Link>
-    </div>
-  );
-
   return (
     <header className="sticky top-0 z-50 bg-header font-sans text-[#F1F4F2] print:hidden">
       <div className="mx-auto flex max-w-[1280px] items-center gap-3.5 px-4 py-3 sm:px-8 sm:py-3.5">
@@ -117,7 +107,7 @@ export default function Navbar() {
           </Link>
           <TempToggle />
           <ThemeToggle />
-          {account}
+          <AccountMenu />
         </div>
 
         {/* Phones and tablets: theme toggle and a menu button */}
@@ -144,7 +134,7 @@ export default function Navbar() {
           <div className="mt-4 flex">{searchForm("navq-m")}</div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
             <TempToggle />
-            {account}
+            <AccountMenu stacked />
           </div>
         </div>
       )}

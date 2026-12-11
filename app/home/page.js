@@ -1,6 +1,8 @@
 "use client";
 
 import { cachedJson, TTL } from "@/lib/apiCache";
+import { useAuth } from "@/components/AuthProvider";
+import { SYNC_EVENT } from "@/components/CloudSync";
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -57,9 +59,11 @@ export default function HomePage() {
   const rowRef = useRef(null);
   // Incremented on every trip switch so late responses for an old trip are ignored.
   const loadId = useRef(0);
+  const shownId = useRef(null);
 
   // Loads the details, currency and weather for the given trip.
   const showTrip = (t) => {
+    shownId.current = t.id;
     const id = ++loadId.current;
     const current = () => id === loadId.current;
     setTrip(t);
@@ -112,18 +116,40 @@ export default function HomePage() {
       });
   };
 
+  const { configured, loading: authLoading, user } = useAuth();
+  const [waitingForAccount, setWaitingForAccount] = useState(false);
+
+  // Shows the trips in this browser. With none here and someone signed in,
+  // waits for their trips to come down from the account before sending them
+  // to add a trip.
   useEffect(() => {
-    const t = getActiveTrip();
-    if (!t) {
-      router.replace("/onboarding");
-      return;
-    }
-    const all = sortTrips(getTrips());
-    setTrips(all);
-    showTrip(t);
-    loadCardWeather(all);
+    const load = (finalTry) => {
+      const t = getActiveTrip();
+      if (!t) {
+        if (!finalTry && configured && (authLoading || user)) {
+          setWaitingForAccount(true);
+          return;
+        }
+        router.replace("/onboarding");
+        return;
+      }
+      setWaitingForAccount(false);
+      const all = sortTrips(getTrips());
+      setTrips(all);
+      const keep = all.find((x) => x.id === shownId.current);
+      showTrip(keep ?? t);
+      loadCardWeather(all);
+    };
+    load(false);
+    // Trips added or changed on another device arrive with each sync.
+    const onSync = (e) => {
+      if (e.detail.state === "synced" && (e.detail.added || e.detail.refreshed || !getTrips().length)) load(true);
+      if (e.detail.state === "error" && !getTrips().length) load(true);
+    };
+    window.addEventListener(SYNC_EVENT, onSync);
+    return () => window.removeEventListener(SYNC_EVENT, onSync);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [router]);
+  }, [router, configured, authLoading, user]);
 
   const selectTrip = (t) => {
     if (t.id === trip?.id) return;
@@ -174,6 +200,19 @@ export default function HomePage() {
     : tripNow
       ? `You're in ${cityName}`
       : `Getting ready for ${cityName}`;
+
+  if (waitingForAccount && !trip) {
+    return (
+      <div className="flex min-h-screen flex-col bg-paper font-sans text-ink">
+        <Navbar />
+        <main className="mx-auto w-full max-w-[1280px] flex-1 px-4 pt-10 sm:px-8">
+          <h1 className="font-display text-[clamp(44px,6vw,64px)] font-extrabold leading-none">Your trips</h1>
+          <p role="status" className="mt-3 text-ink-muted">Getting your trips from your account…</p>
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   return (
     <div className="flex min-h-screen flex-col bg-paper font-sans text-ink">
