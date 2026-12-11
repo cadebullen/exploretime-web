@@ -7,7 +7,7 @@ describe("safeNext (open-redirect guard)", () => {
   });
   it.each(["https://evil.com", "//evil.com", "/\\evil.com", "evil.com", null, undefined])(
     "rejects %s",
-    (v) => expect(safeNext(v)).toBe("/home"),
+    (v) => expect(safeNext(v)).toBe("/trips"),
   );
 });
 
@@ -35,7 +35,7 @@ describe("/auth/callback", () => {
   it("never redirects off-site", async () => {
     const GET = await load(async () => ({ error: null }));
     const res = await GET(new Request("http://localhost/auth/callback?code=abc&next=//evil.com"));
-    expect(res.headers.get("location")).toBe("http://localhost/home");
+    expect(res.headers.get("location")).toBe("http://localhost/trips");
   });
 
   it("sends failures back to /login with a message", async () => {
