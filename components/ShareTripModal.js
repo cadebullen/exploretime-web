@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useAuth } from "@/components/AuthProvider";
 import { VISIBILITY, createPost } from "@/lib/social";
 import { shareTrip } from "@/lib/shareTrip";
-import { clearTripChanged } from "@/lib/storage";
 import { btnPrimary, input, label } from "@/lib/ui";
 
 // "Share" on a trip: who can see it, and an optional post to Community.
@@ -24,7 +23,6 @@ export default function ShareTripModal({ trip, onClose, onChanged }) {
     setError(null);
     try {
       const cloudId = await shareTrip(supabase, user.id, trip.id, visibility);
-      clearTripChanged(trip.id);
       if (post.trim() && visibility !== "private") {
         await createPost(supabase, user.id, { body: post, tripId: cloudId, destination: trip.destination, placeId: trip.placeId ?? null, tags: ["trip"] });
       }

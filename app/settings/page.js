@@ -7,13 +7,24 @@ import { useTempUnit } from "@/lib/units";
 import { useTheme, setTheme } from "@/lib/useTheme";
 import { getHomeCurrency, setHomeCurrency } from "@/lib/prefs";
 import { CURRENCY_CODES, currencyName } from "@/lib/countries";
-import { getTrips, deleteTrip } from "@/lib/storage";
+import { getTrips, deleteAllTrips } from "@/lib/storage";
 import { btnOutline, btnPrimary, card, h1, h2, input } from "@/lib/ui";
 import Link from "next/link";
 import ProfileForm from "@/components/ProfileForm";
 import { useAuth } from "@/components/AuthProvider";
 import { SYNC_EVENT, getSyncStatus } from "@/components/CloudSync";
+import { useSignOut } from "@/lib/useSignOut";
 import { timeAgo } from "@/lib/social";
+
+// Saves any unsynced trip changes, signs out and clears this browser.
+function SignOutButton() {
+  const { signOut, signingOut } = useSignOut();
+  return (
+    <button type="button" onClick={signOut} disabled={signingOut} className={btnOutline}>
+      {signingOut ? "Signing out…" : "Sign out"}
+    </button>
+  );
+}
 
 // Account: your profile, where your trips are saved, and signing out.
 function AccountSection() {
@@ -60,9 +71,7 @@ function AccountSection() {
               : `Your trips are saved to your account. Last saved ${timeAgo(new Date(sync.at).toISOString())}.`}
       </p>
       {profile && <ProfileForm />}
-      <form action="/auth/signout" method="post">
-        <button type="submit" className={btnOutline}>Sign out</button>
-      </form>
+      <SignOutButton />
     </section>
   );
 }
@@ -191,9 +200,13 @@ export default function SettingsPage() {
                     type="button"
                     onClick={() => {
                       // Queues each trip for deletion from the account too.
-                      getTrips().forEach((t) => deleteTrip(t.id));
-                      const keep = ["exploretime-theme", "tempUnit", "homeCurrency", "cloudDeleted"];
-                      Object.keys(localStorage).filter((k) => !keep.includes(k)).forEach((k) => localStorage.removeItem(k));
+                      deleteAllTrips();
+                      // Keep display prefs, and sync:* so those deletions are
+                      // still queued to send after the page changes.
+                      const keep = ["exploretime-theme", "tempUnit", "homeCurrency"];
+                      Object.keys(localStorage)
+                        .filter((k) => !keep.includes(k) && !k.startsWith("sync:"))
+                        .forEach((k) => localStorage.removeItem(k));
                       window.location.assign("/onboarding");
                     }}
                     className="min-h-11 rounded-full bg-danger px-5 font-bold text-white"

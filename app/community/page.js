@@ -7,7 +7,7 @@ import PostCard from "@/components/PostCard";
 import CommunityPlaceholder from "@/components/CommunityPlaceholder";
 import { useAuth } from "@/components/AuthProvider";
 import { POST_TAGS, feed, createPost } from "@/lib/social";
-import { getTrips, clearTripChanged } from "@/lib/storage";
+import { getTrips } from "@/lib/storage";
 import { shareTrip } from "@/lib/shareTrip";
 import { btnOutline, btnPrimary, card, h1, input, label } from "@/lib/ui";
 
@@ -30,7 +30,6 @@ function Composer({ onPosted }) {
     try {
       // Attaching a trip shares it with everyone, so others can open it.
       const cloudTripId = trip ? await shareTrip(supabase, user.id, trip.id, "public") : null;
-      if (trip) clearTripChanged(trip.id);
       const created = await createPost(supabase, user.id, {
         body: form.body,
         tripId: cloudTripId,

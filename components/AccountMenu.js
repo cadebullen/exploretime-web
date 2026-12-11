@@ -4,11 +4,13 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import Avatar from "@/components/Avatar";
+import { useSignOut } from "@/lib/useSignOut";
 
 // Right side of the header: Log in / Create account for guests, or the
 // signed-in person's picture with a menu. `stacked` is the phone menu layout.
 export default function AccountMenu({ stacked = false }) {
   const { configured, loading, user, profile } = useAuth();
+  const { signOut, signingOut } = useSignOut();
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
 
@@ -63,11 +65,9 @@ export default function AccountMenu({ stacked = false }) {
               {label}
             </Link>
           ))}
-          <form action="/auth/signout" method="post">
-            <button type="submit" className="w-full py-3 text-left font-semibold text-[#F1F4F2]">
-              Sign out
-            </button>
-          </form>
+          <button type="button" onClick={signOut} disabled={signingOut} className="w-full py-3 text-left font-semibold text-[#F1F4F2]">
+            {signingOut ? "Signing out…" : "Sign out"}
+          </button>
         </nav>
       </div>
     );
@@ -100,11 +100,9 @@ export default function AccountMenu({ stacked = false }) {
               {label}
             </Link>
           ))}
-          <form action="/auth/signout" method="post">
-            <button type="submit" role="menuitem" className="w-full rounded-sm px-3 py-2.5 text-left hover:bg-paper">
-              Sign out
-            </button>
-          </form>
+          <button type="button" role="menuitem" onClick={signOut} disabled={signingOut} className="w-full rounded-sm px-3 py-2.5 text-left hover:bg-paper">
+            {signingOut ? "Signing out…" : "Sign out"}
+          </button>
         </div>
       )}
     </div>
