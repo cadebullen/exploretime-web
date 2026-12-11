@@ -344,3 +344,11 @@ test("status updates for the header and settings", async () => {
   assert.equal(states.at(-1), "error");
   stopSync();
 });
+
+test("a copied trip records where it came from", () => {
+  const src = "5b1f3c2a-9d4e-4f6a-8b7c-1d2e3f4a5b6c";
+  const copy = addTrip({ ...tripFields(), copiedFrom: src });
+  const local = addTrip({ ...tripFields(), copiedFrom: "trip_123" }); // not an account id
+  assert.equal(snapshotTrip(copy.id).p_trip.copied_from, src);
+  assert.equal("copied_from" in snapshotTrip(local.id).p_trip, false);
+});

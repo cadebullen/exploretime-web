@@ -168,6 +168,92 @@ const separate = theirs.rows[0].id !== tid;
 if (!separate) fails++;
 console.log(`${separate ? "✓" : "✗"} same browser id from another user is a separate trip`);
 
+console.log("\n— Feed & notifications (one call)");
+{
+  const fp = await expectRows("feed page works signed-out", null, "select public.feed_page() as f", 1);
+  const posts = fp?.rows[0].f ?? [];
+  const p0 = posts[0] ?? {};
+  const shaped = posts.length >= 1 && p0.author?.id && Array.isArray(p0.likes) && Array.isArray(p0.comments);
+  if (!shaped) fails++;
+  console.log(`${shaped ? "✓" : "✗"} posts come with author, likes and comments`);
+  const tagged = (await as(null, "select public.feed_page(p_tag => 'food') as f")).rows[0].f.length;
+  const none = (await as(null, "select public.feed_page(p_tag => 'nope') as f")).rows[0].f.length;
+  const ok = tagged >= 1 && none === 0;
+  if (!ok) fails++;
+  console.log(`${ok ? "✓" : "✗"} tag filter (${tagged} / ${none})`);
+  const capped = (await as(null, "select jsonb_array_length(public.feed_page(p_limit => 100000)) n")).rows[0].n <= 50;
+  if (!capped) fails++;
+  console.log(`${capped ? "✓" : "✗"} page size capped`);
+
+  // B's post was liked by C earlier; C also follows nobody. Add a comment by C.
+  const postId = (await as(B, "select id from public.posts limit 1")).rows[0].id;
+  await as(C, `insert into public.post_comments (post_id, body) values ('${postId}', 'Nice!')`);
+  await as(C, `insert into public.follows (follower_id, followee_id) values ('${C}', '${B}')`);
+  const act = (await as(B, "select public.my_activity() a")).rows[0].a;
+  const kinds = act.map((e) => e.kind).sort().join(",");
+  const actOk = kinds === "comment,follow,like" && act.every((e) => e.who?.id === C);
+  if (!actOk) fails++;
+  console.log(`${actOk ? "✓" : "✗"} my_activity: ${kinds}`);
+  const theirs = (await as(C, "select public.my_activity() a")).rows[0].a.length === 0;
+  if (!theirs) fails++;
+  console.log(`${theirs ? "✓" : "✗"} activity is only about your own posts`);
+  await expectError("signed-out can't read activity", null, "select public.my_activity()");
+}
+
+console.log("\n— Copies");
+{
+  // C copies B's public trip (tid from the sync_trip tests).
+  const copy = (src, legacy) => `select public.sync_trip('{"legacy_id":"${legacy}","destination":"Lisbon","start_date":"2027-05-01","end_date":"2027-05-03","copied_from":"${src}"}') id`;
+  await as(C, copy(tid, "trip_copy1"));
+  await as(C, copy(tid, "trip_copy2")); // same person again: still one
+  await as(B, copy(tid, "trip_selfcopy")); // owner copying own trip: not counted
+  const n = (await as(null, `select copy_count from public.trips where id='${tid}'`)).rows[0]?.copy_count;
+  if (n !== 1) fails++;
+  console.log(`${n === 1 ? "✓" : "✗"} copy_count counts different people (${n})`);
+  await expectError("owners can't set copy_count themselves", B, `update public.trips set copy_count = 999 where id='${tid}'`);
+  await expectError("…or insert with one", B, `insert into public.trips (destination, start_date, end_date, copy_count) values ('X','2027-01-01','2027-01-02', 5)`);
+  await expectError("who copied stays private", B, "select * from public.trip_copies");
+  await as(B, `update public.trips set visibility='private' where id='${tid}'`);
+  await as(C, copy(tid, "trip_copy3")); // can't see it now
+  const still = (await as(B, `select copy_count from public.trips where id='${tid}'`)).rows[0].copy_count;
+  const priv = (await as(C, `select copied_from from public.trips where legacy_id='trip_copy3'`)).rows[0]?.copied_from;
+  const hidden = still === 1 && priv === null;
+  if (!hidden) fails++;
+  console.log(`${hidden ? "✓" : "✗"} copying a trip you can't see doesn't link or count`);
+  await as(B, `update public.trips set visibility='public' where id='${tid}'`);
+}
+
+console.log("\n— View-only share links");
+{
+  const link = await expectRows("owner makes a link", B, `insert into public.trip_share_links (trip_id) values ('${tid}') returning token`, 1);
+  const token = link?.rows[0].token;
+  await as(B, `update public.trips set visibility='private' where id='${tid}'`);
+  // Stop with private details, to check they're stripped.
+  await as(B, `select public.sync_trip('{"legacy_id":"trip_local1","destination":"Lisbon, Portugal","start_date":"2027-03-01","end_date":"2027-03-03"}', '[]',
+    '[{"day":"2027-03-01","client_key":"ChIJb#0","position":0,"place_id":"ChIJb","name":"Market","place":{"id":"ChIJb","name":"Market","booked":true,"note":"door code 1234","bookedVia":"OpenTable"}}]',
+    '[{"kind":"budget","value":{"budget":900}}]')`);
+  const got = (await as(null, `select public.trip_by_share_link('${token}') t`)).rows[0].t;
+  const ok = got?.trip?.destination === "Lisbon, Portugal" && got.items.length === 1;
+  if (!ok) fails++;
+  console.log(`${ok ? "✓" : "✗"} anyone with the link sees the plan of a private trip`);
+  const place = got?.items[0]?.place ?? {};
+  const clean = !("note" in place) && !("booked" in place) && !("bookedVia" in place) && place.name === "Market"
+    && !JSON.stringify(got).includes("900") && !("visibility" in got.trip);
+  if (!clean) fails++;
+  console.log(`${clean ? "✓" : "✗"} no notes, bookings or budget in the shared plan`);
+  const wrong = (await as(null, `select public.trip_by_share_link('00000000000000000000000000000000') t`)).rows[0].t;
+  if (wrong !== null) fails++;
+  console.log(`${wrong === null ? "✓" : "✗"} a wrong token gets nothing`);
+  await expectError("others can't make links to your trip", C, `insert into public.trip_share_links (trip_id) values ('${tid}')`);
+  await expectRows("others can't list your links", C, `select token from public.trip_share_links`, 0);
+  await expectRows("others can't turn your link off", C, `update public.trip_share_links set revoked_at = now() where token='${token}'`, 0);
+  await expectRows("owner turns it off", B, `update public.trip_share_links set revoked_at = now() where token='${token}' returning token`, 1);
+  const off = (await as(null, `select public.trip_by_share_link('${token}') t`)).rows[0].t;
+  if (off !== null) fails++;
+  console.log(`${off === null ? "✓" : "✗"} a turned-off link stops working`);
+  await expectError("owners can't change a link's trip", B, `update public.trip_share_links set trip_id = gen_random_uuid() where token='${token}'`);
+}
+
 console.log("\n— Cascade");
 await db.exec(`delete from auth.users where id='${A}'`);
 const left = await db.query(`select count(*)::int n from public.trips where owner_id = '${A}'`);
