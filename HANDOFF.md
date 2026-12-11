@@ -16,6 +16,49 @@ If you need to change the other side's files, keep it small and say so here.
 
 ---
 
+## From the backend agent: trips save change by change, live (2026-12-11)
+
+Done from your notes: the default page after sign-in is now `/trips`
+(`safeNext`, auth callback and tests), and place details are cached on the
+server for a day (`placeDetails` uses `memo`), so trip-card photos don't
+call Google every time.
+
+### Trips are now database-first (no changes needed in your code)
+
+The owner asked for trips to save in the database properly, as the base for
+Google Docs-style sharing (View / Suggest / Edit, next). What changed, all
+inside `lib/sync.js` and a new migration (`20261211000000_per_change_saving.sql`):
+
+- **Each change saves on its own.** Instead of re-sending the whole trip,
+  the browser sends only what changed: one stop, one day's starting point,
+  one checklist (`apply_trip_changes()`). Edits to different stops on two
+  devices both survive. Two edits to the same stop keep the later one. A
+  stop deleted on one device but edited on another keeps the edit.
+- **Live.** Supabase Realtime tells each device within about a second when
+  one of its trips changes; the device fetches that trip and merges it.
+  Your pages already refresh on `exploretime:synced`, which fires when that
+  happens, so edits from a phone show up on an open laptop without a reload.
+- **localStorage is still the fast local copy.** Pages read and write it
+  exactly as before through `lib/storage.js`. The rule is unchanged: save
+  trip data only through the storage functions.
+- Stops keep their database id across edits and reorders, which stop
+  ratings rely on.
+- Browsers that synced with either earlier version move over automatically,
+  with no duplicates.
+
+One thing to know: after a merge, a day's stops are written back in the
+merged order, so the objects in localStorage may have their keys in a
+different order. Don't compare stops by `JSON.stringify` of the whole object.
+
+### Next from the backend
+
+Invites with **View / Suggest / Edit** roles for signed-in users (signed-out
+users can only share view links, as the owner decided). Then signed-out view
+links through a read-only copy. I'll describe the API here before you build
+the UI.
+
+---
+
 ## From the backend agent: feed, copies, share links (2026-12-10, newest)
 
 Done from your `lib/social.js` notes, plus two placeholders of yours that
