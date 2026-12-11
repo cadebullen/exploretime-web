@@ -7,8 +7,66 @@ import { useTempUnit } from "@/lib/units";
 import { useTheme, setTheme } from "@/lib/useTheme";
 import { getHomeCurrency, setHomeCurrency } from "@/lib/prefs";
 import { CURRENCY_CODES, currencyName } from "@/lib/countries";
-import { getTrips } from "@/lib/storage";
-import { btnOutline, card, h1, h2, input } from "@/lib/ui";
+import { getTrips, deleteTrip } from "@/lib/storage";
+import { btnOutline, btnPrimary, card, h1, h2, input } from "@/lib/ui";
+import Link from "next/link";
+import ProfileForm from "@/components/ProfileForm";
+import { useAuth } from "@/components/AuthProvider";
+import { SYNC_EVENT, getSyncStatus } from "@/components/CloudSync";
+import { timeAgo } from "@/lib/social";
+
+// Account: your profile, where your trips are saved, and signing out.
+function AccountSection() {
+  const { configured, user, profile } = useAuth();
+  const [sync, setSync] = useState(null);
+  useEffect(() => {
+    setSync(getSyncStatus());
+    const on = (e) => setSync(e.detail);
+    window.addEventListener(SYNC_EVENT, on);
+    return () => window.removeEventListener(SYNC_EVENT, on);
+  }, []);
+
+  if (!configured) {
+    return (
+      <section id="account" className={`${card} scroll-mt-28 border-dashed`}>
+        <PlaceholderTag className="mb-3" />
+        <h2 className={h2}>Account</h2>
+        <p className="mt-2 text-ink-muted">Accounts switch on once the Supabase keys are in .env.local.</p>
+      </section>
+    );
+  }
+  if (!user) {
+    return (
+      <section id="account" className={`${card} scroll-mt-28`}>
+        <h2 className={h2}>Account</h2>
+        <p className="mt-2 text-ink-muted">Log in to save your trips to an account and open them on any device.</p>
+        <Link href="/login?next=/settings" className={`${btnPrimary} mt-4`}>Log in</Link>
+      </section>
+    );
+  }
+  return (
+    <section id="account" className={`${card} scroll-mt-28 space-y-5`}>
+      <div>
+        <h2 className={h2}>Account</h2>
+        <p className="mt-1 text-ink-muted">Signed in as {user.email}.</p>
+      </div>
+      <p role="status" className="rounded-md bg-paper px-4 py-3">
+        {!sync
+          ? "Your trips save to your account automatically."
+          : sync.state === "syncing"
+            ? "Saving your trips to your account…"
+            : sync.state === "error"
+              ? `Your trips couldn't be saved to your account just now (${sync.error}). They're safe in this browser and will try again.`
+              : `Your trips are saved to your account. Last saved ${timeAgo(new Date(sync.at).toISOString())}.`}
+      </p>
+      {profile && <ProfileForm />}
+      <form action="/auth/signout" method="post">
+        <button type="submit" className={btnOutline}>Sign out</button>
+      </form>
+    </section>
+  );
+}
+
 
 function Segmented({ label, options, value, onChange }) {
   return (
@@ -40,6 +98,7 @@ export default function SettingsPage() {
   const [currency, setCurrency] = useState("USD");
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [tripCount, setTripCount] = useState(0);
+  const signedIn = Boolean(useAuth().user);
 
   useEffect(() => {
     setCurrency(getHomeCurrency());
@@ -111,8 +170,9 @@ export default function SettingsPage() {
           <section id="data" className={`${card} scroll-mt-28`}>
             <h2 className={h2}>Your data</h2>
             <p className="mt-2 text-ink-muted">
-              Your {tripCount} trip{tripCount === 1 ? " is" : "s are"} saved in this browser only. Download a backup
-              before clearing your browser data.
+              {signedIn
+                ? `Your ${tripCount} trip${tripCount === 1 ? " is" : "s are"} saved in this browser and in your account.`
+                : `Your ${tripCount} trip${tripCount === 1 ? " is" : "s are"} saved in this browser only. Download a backup before clearing your browser data.`}
             </p>
             <div className="mt-4 flex flex-wrap gap-2.5">
               <button type="button" onClick={exportAll} className={btnOutline}>
@@ -124,11 +184,15 @@ export default function SettingsPage() {
                 </button>
               ) : (
                 <span className="flex flex-wrap items-center gap-2.5" role="alert">
-                  <span className="font-semibold">Delete every trip and plan? This can&apos;t be undone.</span>
+                  <span className="font-semibold">
+                    Delete every trip and plan{signedIn ? ", here and in your account" : ""}? This can&apos;t be undone.
+                  </span>
                   <button
                     type="button"
                     onClick={() => {
-                      const keep = ["exploretime-theme", "tempUnit", "homeCurrency"];
+                      // Queues each trip for deletion from the account too.
+                      getTrips().forEach((t) => deleteTrip(t.id));
+                      const keep = ["exploretime-theme", "tempUnit", "homeCurrency", "cloudDeleted"];
                       Object.keys(localStorage).filter((k) => !keep.includes(k)).forEach((k) => localStorage.removeItem(k));
                       window.location.assign("/onboarding");
                     }}
@@ -144,20 +208,9 @@ export default function SettingsPage() {
             </div>
           </section>
 
-          {/* PLACEHOLDER: account, notifications and privacy need accounts. */}
-          <section id="account" className={`${card} scroll-mt-28 border-dashed`}>
-            <PlaceholderTag className="mb-3" />
-            <h2 className={h2}>Account</h2>
-            <div className="mt-3 grid gap-3 sm:grid-cols-2">
-              {["Name", "Email", "Home city"].map((f) => (
-                <label key={f} className="flex flex-col gap-1.5 text-sm font-semibold">
-                  {f}
-                  <input disabled placeholder={`[${f.toUpperCase()}]`} className={`${input} opacity-60`} />
-                </label>
-              ))}
-            </div>
-          </section>
+          <AccountSection />
 
+          {/* PLACEHOLDER: notification and privacy settings need more backend. */}
           <section id="notif" className={`${card} scroll-mt-28 border-dashed`}>
             <PlaceholderTag className="mb-3" />
             <h2 className={h2}>Notifications</h2>

@@ -1,39 +1,59 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
 import PageShell from "@/components/PageShell";
+import ProfileView from "@/components/ProfileView";
+import ProfileForm from "@/components/ProfileForm";
 import { PlaceholderBanner } from "@/components/Placeholder";
-import { btnPrimary } from "@/lib/ui";
+import { useAuth } from "@/components/AuthProvider";
+import { btnOutline, btnPrimary, card } from "@/lib/ui";
 
-// PLACEHOLDER: a traveler's public profile, from the design.
+// Your own profile: how others see it, with an edit form.
 export default function ProfilePage() {
+  const { configured, loading, user, profile } = useAuth();
+  const [editing, setEditing] = useState(false);
+
+  if (!configured) {
+    return (
+      <PageShell width="max-w-[760px]">
+        <PlaceholderBanner>Profiles need accounts. Add the Supabase keys to .env.local to switch them on.</PlaceholderBanner>
+        <h1 className="font-display text-5xl font-extrabold">Your profile</h1>
+      </PageShell>
+    );
+  }
+  if (loading) return <PageShell><p className="text-ink-muted">Loading…</p></PageShell>;
+  if (!user) {
+    return (
+      <PageShell width="max-w-[760px]">
+        <h1 className="font-display text-[clamp(44px,6vw,64px)] font-extrabold leading-none">Your profile</h1>
+        <p className="mt-3 text-ink-muted">Log in to set up a profile, share trips and follow other travelers.</p>
+        <Link href="/login?next=/profile" className={`${btnPrimary} mt-5`}>Log in</Link>
+      </PageShell>
+    );
+  }
+  if (!profile) return <PageShell><p className="text-ink-muted">Loading your profile…</p></PageShell>;
+
   return (
     <PageShell>
-      <PlaceholderBanner>Traveler profiles need accounts. This is the layout with placeholders.</PlaceholderBanner>
-      <section className="flex flex-wrap items-center gap-6">
-        <span className="flex h-28 w-28 items-center justify-center rounded-full bg-marigold font-display text-4xl font-black text-[#132238]">[ ]</span>
-        <div className="min-w-0 flex-1">
-          <h1 className="font-display text-[clamp(44px,6vw,64px)] font-extrabold leading-none">[TRAVELER NAME]</h1>
-          <p className="mt-2 text-ink-muted">Based in [CITY]. Joined [YEAR].</p>
-          <p className="mt-2 max-w-[60ch]">[SHORT BIO]</p>
-        </div>
-        <button type="button" disabled className={btnPrimary}>Follow</button>
-      </section>
-      <ul className="mt-8 flex flex-wrap gap-8">
-        {["trips posted", "recommendations", "followers"].map((l) => (
-          <li key={l}>
-            <strong className="block font-display text-4xl font-extrabold">[N]</strong>
-            <span className="text-ink-muted">{l}</span>
-          </li>
-        ))}
-      </ul>
-      <h2 className="mt-12 font-display text-[clamp(32px,4.5vw,40px)] font-extrabold">Trips</h2>
-      <div className="mt-4 grid grid-cols-[repeat(auto-fit,minmax(240px,1fr))] gap-5">
-        {[1, 2, 3, 4].map((n) => (
-          <Link key={n} href="/community/trip" className="block rounded-md bg-lagoon p-6 text-[#F1F4F2] no-underline">
-            <p className="text-sm">[N] days, [MONTH YEAR]</p>
-            <p className="mt-12 font-display text-5xl font-black uppercase leading-[0.85]">[CITY]</p>
-          </Link>
-        ))}
-      </div>
+      {(editing || !profile.username) && (
+        <section className={`${card} mb-10`}>
+          <h1 className="mb-1 text-2xl font-bold">{profile.username ? "Edit your profile" : "Set up your profile"}</h1>
+          {!profile.username && <p className="mb-4 text-ink-muted">Pick a username so people can find your page.</p>}
+          <ProfileForm onSaved={() => setEditing(false)} onCancel={profile.username ? () => setEditing(false) : null} />
+        </section>
+      )}
+      <ProfileView
+        profile={profile}
+        actions={
+          !editing && (
+            <div className="flex flex-wrap gap-2.5">
+              <button type="button" onClick={() => setEditing(true)} className={btnOutline}>Edit profile</button>
+              {profile.username && <Link href={`/u/${profile.username}`} className={btnOutline}>View public page</Link>}
+            </div>
+          )
+        }
+      />
     </PageShell>
   );
 }

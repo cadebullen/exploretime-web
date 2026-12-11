@@ -7,6 +7,9 @@ import { getTrips, getTripData, dayPath, tripPath } from "@/lib/storage";
 import { daysUntil } from "@/lib/useTripPage";
 import { allStops } from "@/lib/tripPlan";
 import { btnOutline, card, h1 } from "@/lib/ui";
+import Avatar from "@/components/Avatar";
+import { useAuth } from "@/components/AuthProvider";
+import { activityFor, displayName, timeAgo } from "@/lib/social";
 
 const READ_KEY = "notificationsRead";
 
@@ -36,6 +39,12 @@ function buildItems() {
 export default function NotificationsPage() {
   const [items, setItems] = useState([]);
   const [read, setRead] = useState([]);
+  const { supabase, user } = useAuth();
+  const [activity, setActivity] = useState(null);
+  useEffect(() => {
+    if (!supabase || !user) return;
+    activityFor(supabase, user.id).then(setActivity).catch(() => setActivity([]));
+  }, [supabase, user]);
   useEffect(() => {
     setItems(buildItems());
     try {
@@ -74,9 +83,40 @@ export default function NotificationsPage() {
       ) : (
         <p className="mt-6 rounded-md border-2 border-dashed border-field-border px-6 py-8 text-lg">You&apos;re all caught up.</p>
       )}
+      {user && (
+        <section className="mt-10">
+          <h2 className="text-xl font-bold">From other travelers</h2>
+          {activity === null ? (
+            <p className="mt-2 text-ink-muted">Loading…</p>
+          ) : activity.length ? (
+            <ul className="mt-3 border-t border-line">
+              {activity.map((a) => (
+                <li key={a.id} className="flex items-start gap-3 border-b border-line py-3.5">
+                  <Avatar profile={a.who} size={40} />
+                  <div className="min-w-0">
+                    <p>
+                      {a.who?.username ? (
+                        <Link href={`/u/${a.who.username}`} className="font-bold text-link">{displayName(a.who)}</Link>
+                      ) : (
+                        <strong>{displayName(a.who)}</strong>
+                      )}{" "}
+                      {a.kind === "follow" ? "started following you" : a.kind === "like" ? "liked your post" : "commented on your post"}
+                      {a.post ? `: “${a.post}”` : ""}
+                    </p>
+                    {a.body && <p className="mt-1 text-ink-muted">{a.body}</p>}
+                    <p className="text-sm text-ink-muted">{timeAgo(a.at)}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="mt-2 text-ink-muted">No follows, likes or comments in the last 30 days.</p>
+          )}
+        </section>
+      )}
       <p className="mt-6 text-sm text-ink-muted">
-        Reminders come from your trips. Follows, replies and ratings from other
-        travelers will show here once Community is connected.
+        Reminders come from your trips.
+        {user ? " Activity from other travelers covers the last 30 days." : " Log in to see follows, likes and comments from other travelers."}
       </p>
     </PageShell>
   );

@@ -12,6 +12,7 @@ import { GettingAroundCard, BeautyNearbyCard } from "@/components/PlaceholderCar
 import WeatherIcon from "@/components/WeatherIcon";
 import EditTripModal from "@/components/EditTripModal";
 import TripTabs from "@/components/TripTabs";
+import ShareTripModal from "@/components/ShareTripModal";
 import { countryFor } from "@/lib/countries";
 import DayActivities from "@/components/DayActivities";
 import { getDaysArray, dayKey } from "@/lib/utils";
@@ -43,6 +44,7 @@ export default function DayDetailsPage() {
   const [dayStartMin, setDayStartMin] = useState(9 * 60);
   const [unit] = useTempUnit();
   const [editing, setEditing] = useState(false);
+  const [sharing, setSharing] = useState(false);
   const [travel, setTravel] = useState({ travelMode: "BEST", legModes: {} });
   const [plannedCounts, setPlannedCounts] = useState({}); // day number -> stops
   const [dayWeather, setDayWeather] = useState(undefined); // undefined = loading, null = no forecast
@@ -430,6 +432,13 @@ export default function DayDetailsPage() {
               >
                 Edit trip
               </button>
+              <button
+                type="button"
+                onClick={() => setSharing(true)}
+                className="inline-flex min-h-11 items-center rounded-full border border-[#9CCFCB] px-[22px] font-semibold text-[#F1F4F2] hover:bg-white/10"
+              >
+                {trip.visibility === "public" ? "Shared with everyone" : trip.visibility === "followers" ? "Shared with followers" : "Share"}
+              </button>
               <Link
                 href={tripPath(trip, "import-export")}
                 className="inline-flex min-h-11 items-center rounded-full border border-[#9CCFCB] px-[22px] font-semibold text-[#F1F4F2] no-underline hover:bg-white/10"
@@ -508,6 +517,9 @@ export default function DayDetailsPage() {
 
       <Footer />
 
+      {sharing && (
+        <ShareTripModal trip={trip} onClose={() => setSharing(false)} onChanged={(t) => setTrip((cur) => ({ ...cur, visibility: t.visibility, cloudId: t.cloudId }))} />
+      )}
       {editing && (
         <EditTripModal
           trip={trip}
