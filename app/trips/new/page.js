@@ -154,26 +154,29 @@ export default function NewTripPage() {
     <div className="flex min-h-screen flex-col bg-paper font-sans text-ink">
       <Navbar />
 
-      <section className="relative isolate overflow-hidden bg-lagoon text-[#F1F4F2]">
-        {/* Layers: map, then the city photo, then a tint so text stays readable. */}
-        <HeroMap pins={pins} focus={focus} className="absolute inset-0 -z-30 opacity-60" />
+      <section className="relative isolate z-10 bg-lagoon text-[#F1F4F2]">
+        {/* Layers: map, then the city photo, then a tint so text stays readable.
+            Only these are clipped, so the calendar and lists can hang below. */}
+        <div aria-hidden="true" className="absolute inset-0 -z-10 overflow-hidden">
+        <HeroMap pins={pins} focus={focus} className="absolute inset-0 opacity-60" />
         {photo && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
             src={photo}
             alt=""
-            className={`absolute inset-0 -z-20 h-full w-full object-cover transition-opacity duration-[1200ms] ${photoIn ? "opacity-100" : "opacity-0"}`}
+            className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-[1200ms] ${photoIn ? "opacity-100" : "opacity-0"}`}
           />
         )}
         <div
           aria-hidden="true"
-          className="absolute inset-0 -z-10 transition-[background] duration-700"
+          className="absolute inset-0 transition-[background] duration-700"
           style={{
             background: photoIn
               ? "linear-gradient(90deg, rgba(8,54,54,.92) 0%, rgba(8,54,54,.6) 45%, rgba(8,54,54,.2) 100%)"
               : "linear-gradient(90deg, rgba(11,110,110,.95) 0%, rgba(11,110,110,.75) 50%, rgba(11,110,110,.35) 100%)",
           }}
         />
+        </div>
 
         <div className="mx-auto max-w-[1280px] px-4 pb-16 pt-[72px] min-[1800px]:max-w-[1600px] sm:px-8">
           <h1
@@ -201,7 +204,7 @@ export default function NewTripPage() {
           <form aria-label="Start a trip" onSubmit={start} className="relative isolate mt-9 flex max-w-[1040px] flex-col text-ink md:flex-row">
             {/* Paper with notches on its own layer, so the mask doesn't clip the pop-up lists. */}
             <span aria-hidden="true" className="absolute inset-0 -z-10 drop-shadow-[0_10px_24px_rgba(19,34,56,.35)]">
-              <span className="et-ticket block h-full w-full rounded-md bg-paper" />
+              <span className="et-ticket block h-full w-full rounded-md bg-paper ring-1 ring-inset ring-line" />
             </span>
             <div className="grid flex-1 grid-cols-1 sm:grid-cols-2">
               <div className={`${cell} border-b sm:border-r`}>
@@ -278,8 +281,14 @@ export default function NewTripPage() {
             <div className="flex flex-col justify-between gap-4 border-t-2 border-dashed border-line p-5 md:w-[230px] md:border-l-2 md:border-t-0">
               <div>
                 <p className="text-sm font-semibold text-ink-muted">Trip length</p>
-                <p className="font-display text-[44px] font-black leading-none">{days ?? "?"}</p>
-                <p className="text-sm text-ink-muted">{days === 1 ? "day" : "days"}</p>
+                {days ? (
+                  <>
+                    <p className="font-display text-[44px] font-black leading-none">{days}</p>
+                    <p className="text-sm text-ink-muted">{days === 1 ? "day" : "days"}</p>
+                  </>
+                ) : (
+                  <p className="mt-1 text-[15px] text-ink-muted">Shows here once you pick your days.</p>
+                )}
               </div>
               <button type="submit" className="min-h-[52px] w-full rounded-full bg-marigold px-6 text-[17px] font-bold text-[#132238] hover:opacity-90">
                 Start planning
