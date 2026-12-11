@@ -257,3 +257,28 @@ body {
 .no-scrollbar::-webkit-scrollbar {
   display: none;
 }
+
+/* Headline on the add-a-trip hero rises in when it changes to a city. */
+@keyframes et-rise {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: none; }
+}
+.et-rise { animation: et-rise 600ms cubic-bezier(.2,.7,.2,1) both; }
+
+/* The boarding pass: half-circle notches where the stub tears off. */
+@media (min-width: 768px) {
+  .et-ticket {
+    --notch: 13px;
+    --at: calc(100% - 230px);
+    -webkit-mask:
+      radial-gradient(circle var(--notch) at var(--at) 0, #0000 98%, #000) top / 100% 51% no-repeat,
+      radial-gradient(circle var(--notch) at var(--at) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+    mask:
+      radial-gradient(circle var(--notch) at var(--at) 0, #0000 98%, #000) top / 100% 51% no-repeat,
+      radial-gradient(circle var(--notch) at var(--at) 100%, #0000 98%, #000) bottom / 100% 51% no-repeat;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .et-rise { animation: none; }
+}

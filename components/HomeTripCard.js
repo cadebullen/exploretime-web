@@ -46,7 +46,7 @@ export default function HomeTripCard({
   onRate = null, // past trips: open the rating page
 }) {
   const [unit] = useTempUnit();
-  const photo = useCityPhoto(trip.placeId);
+  const photo = useCityPhoto(trip.placeId, 640);
   const [photoOk, setPhotoOk] = useState(true);
   const c = past ? PAST : COLORS[index % COLORS.length];
   const parts = trip.destination.split(",").map((s) => s.trim());

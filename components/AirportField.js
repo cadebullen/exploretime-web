@@ -9,7 +9,9 @@ export const placeLabel = (p) => (p ? `${p.type === "city" ? p.name : `${p.city 
 // From / To field with airport and city suggestions (/api/flights/places).
 // value: { code, name, city, type } | null. City codes (NYC) cover every
 // airport in the city, so they're listed first.
-export default function AirportField({ id, label, value, onChange, placeholder }) {
+// bare: no box around the input, for a field that sits in a larger card
+// (the boarding pass on the add-a-trip page).
+export default function AirportField({ id, label, value, onChange, placeholder, bare = false }) {
   const [text, setText] = useState(placeLabel(value));
   const [options, setOptions] = useState([]);
   const [open, setOpen] = useState(false);
@@ -37,8 +39,8 @@ export default function AirportField({ id, label, value, onChange, placeholder }
   };
 
   return (
-    <div className="relative flex flex-[1_1_200px] flex-col gap-1.5">
-      <label htmlFor={id} className={labelClass}>{label}</label>
+    <div className={bare ? "flex flex-col gap-1" : "relative flex flex-[1_1_200px] flex-col gap-1.5"}>
+      <label htmlFor={id} className={bare ? "text-sm font-semibold text-ink-muted" : labelClass}>{label}</label>
       <input
         id={id}
         value={text}
@@ -54,7 +56,7 @@ export default function AirportField({ id, label, value, onChange, placeholder }
         }}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         onFocus={() => options.length && setOpen(true)}
-        className={input}
+        className={bare ? "w-full truncate bg-transparent text-xl font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-muted" : input}
       />
       {open && options.length > 0 && (
         <ul id={`${id}-list`} role="listbox" className="absolute left-0 right-0 top-full z-30 mt-1 max-h-72 overflow-y-auto rounded-md border border-line bg-surface shadow-pop">

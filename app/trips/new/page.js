@@ -1,7 +1,7 @@
 "use client";
 
-import { readApi } from "@/lib/apiCache";
-import { useState, useRef, useCallback, useEffect } from "react";
+import { cachedJson, readApi, TTL } from "@/lib/apiCache";
+import { useState, useRef, useCallback, useEffect, useMemo } from "react";
 import { DayPicker } from "react-day-picker";
 import "react-day-picker/dist/style.css";
 import { useRouter } from "next/navigation";
@@ -9,29 +9,82 @@ import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import PopularTrips from "@/components/PopularTrips";
+import HeroMap from "@/components/HeroMap";
+import AirportField from "@/components/AirportField";
 import { useAuth } from "@/components/AuthProvider";
+import { useSharedTrips } from "@/lib/useSharedTrips";
+import { useCityPhoto } from "@/lib/useCityPhoto";
 import { addTrip, getTrips, tripPath } from "@/lib/storage";
 import { nextRange } from "@/lib/utils";
 
-function fmt(date) {
-  return date ? date.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+const HOME_AIRPORT_KEY = "homeAirport"; // display preference, shared with Flights
+
+const fmt = (date) => (date ? date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "");
+
+// Headline size that keeps the city's longest word on one line.
+function headlineSize(text) {
+  const longest = Math.max(...text.split(/\s+/).map((w) => w.length), 1);
+  if (longest <= 6) return "clamp(80px,13vw,168px)";
+  if (longest <= 9) return "clamp(64px,10vw,140px)";
+  return "clamp(48px,7.5vw,112px)";
 }
 
-// Add a trip (/trips/new): a lagoon hero with the start-a-trip form, then
-// trips other travelers shared and what you get.
+// Add a trip (/trips/new). The hero is a dark world map with pins where
+// travelers shared trips; picking a destination flies the map there, then a
+// photo of the city fades in and the headline becomes its name. The form is
+// a boarding pass. Below: postcards from travelers and what you get.
 export default function NewTripPage() {
   const router = useRouter();
   const { configured, user } = useAuth();
+  const shared = useSharedTrips(30);
   const [query, setQuery] = useState("");
   const [suggestions, setSuggestions] = useState([]);
-  const [destination, setDestination] = useState(null); // { name, placeId }
+  const [destination, setDestination] = useState(null); // { name, main, placeId }
+  const [focus, setFocus] = useState(null); // { lat, lng } of the destination
+  const [from, setFrom] = useState(null); // home airport, optional
   const [range, setRange] = useState({ from: undefined, to: undefined });
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [error, setError] = useState("");
   const [hasTrips, setHasTrips] = useState(false);
+  const [photoIn, setPhotoIn] = useState(false);
   const debounce = useRef(null);
+  const photo = useCityPhoto(destination?.placeId, 1400);
 
-  useEffect(() => setHasTrips(getTrips().length > 0), []);
+  useEffect(() => {
+    setHasTrips(getTrips().length > 0);
+    try {
+      setFrom(JSON.parse(localStorage.getItem(HOME_AIRPORT_KEY) ?? "null"));
+    } catch {}
+  }, []);
+
+  // Where the picked city is, so the map can fly there.
+  useEffect(() => {
+    setFocus(null);
+    if (!destination?.placeId) return;
+    let cancelled = false;
+    cachedJson(`/api/place-locations?ids=${encodeURIComponent(destination.placeId)}`, { ttl: TTL.day })
+      .then((d) => !cancelled && setFocus(d.locations?.[destination.placeId] ?? null))
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [destination]);
+
+  // Let the map fly first, then fade the photo in over it.
+  useEffect(() => {
+    setPhotoIn(false);
+    if (!photo) return;
+    const t = setTimeout(() => setPhotoIn(true), focus ? 2000 : 300);
+    return () => clearTimeout(t);
+  }, [photo, focus]);
+
+  const pins = useMemo(
+    () =>
+      (shared.trips ?? [])
+        .filter((t) => shared.coords[t.place_id])
+        .map((t) => ({ id: t.id, ...shared.coords[t.place_id], label: t.destination.split(",")[0] })),
+    [shared],
+  );
 
   const fetchSuggestions = useCallback((text) => {
     clearTimeout(debounce.current);
@@ -51,6 +104,13 @@ export default function NewTripPage() {
     }, 300);
   }, []);
 
+  const pickFrom = (v) => {
+    setFrom(v);
+    try {
+      if (v) localStorage.setItem(HOME_AIRPORT_KEY, JSON.stringify(v));
+    } catch {}
+  };
+
   const start = (e) => {
     e.preventDefault();
     if (!destination) return setError("Pick a destination from the list.");
@@ -64,119 +124,175 @@ export default function NewTripPage() {
     router.push(tripPath(trip, "setup"));
   };
 
-  const dateLabel = !range.from
-    ? "Pick dates"
-    : !range.to
-      ? `${fmt(range.from)} to …`
-      : `${fmt(range.from)} to ${fmt(range.to)}`;
+  const days = range.from && range.to ? Math.round((range.to - range.from) / 86400000) + 1 : null;
+  const city = destination?.main ?? null;
+  const headline = city ?? "Where to next?";
+  const field = "w-full bg-transparent text-left text-xl font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-muted";
+  const cell = "relative flex flex-col gap-1 border-line px-5 py-4 focus-within:bg-lagoon-tint";
+
+  const calendar = calendarOpen && (
+    <div className="absolute left-0 top-full z-30 mt-1 rounded-md border border-line bg-surface p-3 shadow-pop">
+      <DayPicker
+        mode="range"
+        selected={range}
+        onSelect={(_s, day) => {
+          setError("");
+          setRange((r) => {
+            const next = nextRange(r, day);
+            if (next.from && next.to) setCalendarOpen(false);
+            return next;
+          });
+        }}
+        disabled={{ before: new Date() }}
+        showOutsideDays
+        className="et-calendar et-calendar--ds font-sans"
+      />
+    </div>
+  );
 
   return (
     <div className="flex min-h-screen flex-col bg-paper font-sans text-ink">
       <Navbar />
 
-      <section className="bg-lagoon text-[#F1F4F2]">
-        <div className="mx-auto max-w-[1280px] min-[1800px]:max-w-[1600px] px-4 sm:px-8 pb-16 pt-[72px]">
-          <h1 className="max-w-[9ch] font-display text-[clamp(80px,13vw,168px)] font-black uppercase leading-[0.8]">
-            Where to next?
-          </h1>
-          <p className="mt-6 max-w-[46ch] text-xl leading-normal">
-            Add a destination and your dates. You&apos;ll get a day-by-day plan,
-            the forecast, money tips, and ideas that match your style.
-          </p>
+      <section className="relative isolate overflow-hidden bg-lagoon text-[#F1F4F2]">
+        {/* Layers: map, then the city photo, then a tint so text stays readable. */}
+        <HeroMap pins={pins} focus={focus} className="absolute inset-0 -z-30 opacity-60" />
+        {photo && (
+          // eslint-disable-next-line @next/next/no-img-element
+          <img
+            src={photo}
+            alt=""
+            className={`absolute inset-0 -z-20 h-full w-full object-cover transition-opacity duration-[1200ms] ${photoIn ? "opacity-100" : "opacity-0"}`}
+          />
+        )}
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 -z-10 transition-[background] duration-700"
+          style={{
+            background: photoIn
+              ? "linear-gradient(90deg, rgba(8,54,54,.92) 0%, rgba(8,54,54,.6) 45%, rgba(8,54,54,.2) 100%)"
+              : "linear-gradient(90deg, rgba(11,110,110,.95) 0%, rgba(11,110,110,.75) 50%, rgba(11,110,110,.35) 100%)",
+          }}
+        />
 
-          <form
-            aria-label="Start a trip"
-            onSubmit={start}
-            className="mt-9 flex max-w-[980px] flex-wrap items-end gap-3.5 rounded-md bg-paper p-[18px] text-ink"
+        <div className="mx-auto max-w-[1280px] px-4 pb-16 pt-[72px] min-[1800px]:max-w-[1600px] sm:px-8">
+          <h1
+            key={headline}
+            aria-live="polite"
+            className="et-rise max-w-[11ch] font-display font-black uppercase leading-[0.8] [overflow-wrap:anywhere]"
+            style={{ fontSize: headlineSize(headline) }}
           >
-            <div className="relative flex flex-[2_1_260px] flex-col gap-1.5">
-              <label htmlFor="sdest" className="text-sm font-semibold">
-                Destination
-              </label>
-              <input
-                id="sdest"
-                type="text"
-                autoComplete="off"
-                placeholder="City or country"
-                value={query}
-                onChange={(e) => {
-                  setQuery(e.target.value);
-                  setDestination(null);
-                  setError("");
-                  fetchSuggestions(e.target.value);
-                }}
-                className="rounded-sm border border-field-border bg-surface px-3.5 py-3 text-lg text-ink placeholder-ink-muted"
-              />
-              {suggestions.length > 0 && (
-                <ul className="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-md border border-line bg-surface shadow-pop">
-                  {suggestions.map((s) => (
-                    <li key={s.place_id}>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setDestination({ name: s.description, placeId: s.place_id });
-                          setQuery(s.description);
-                          setSuggestions([]);
-                        }}
-                        className="w-full border-b border-line px-4 py-3 text-left last:border-0 hover:bg-paper"
-                      >
-                        <span className="block font-semibold">{s.structured_formatting?.main_text ?? s.description}</span>
-                        <span className="block text-sm text-ink-muted">{s.structured_formatting?.secondary_text}</span>
-                      </button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </div>
+            {headline}
+          </h1>
+          {city ? (
+            <p className="mt-6 max-w-[46ch] text-xl leading-normal">
+              {days
+                ? `${fmt(range.from)} to ${fmt(range.to)}, ${days} day${days === 1 ? "" : "s"}. Ready when you are.`
+                : `${destination.name.split(",").slice(1).join(",").trim() || "Good choice"}. Now pick your dates.`}
+            </p>
+          ) : (
+            <p className="mt-6 max-w-[46ch] text-xl leading-normal">
+              Add a destination and your dates. You&apos;ll get a day-by-day plan, the forecast, money tips, and ideas
+              that match your style.
+            </p>
+          )}
 
-            <div className="relative flex flex-[1_1_240px] flex-col gap-1.5">
-              <span className="text-sm font-semibold" id="sdates-l">
-                Dates
-              </span>
-              <button
-                type="button"
-                aria-labelledby="sdates-l"
-                aria-expanded={calendarOpen}
-                onClick={() => setCalendarOpen((o) => !o)}
-                className={`rounded-sm border border-field-border bg-surface px-3.5 py-3 text-left text-lg ${range.from ? "text-ink" : "text-ink-muted"}`}
-              >
-                {dateLabel}
-              </button>
-              {calendarOpen && (
-                <div className="absolute left-0 top-full z-30 mt-1 rounded-md border border-line bg-surface p-3 shadow-pop">
-                  <DayPicker
-                    mode="range"
-                    selected={range}
-                    onSelect={(_s, day) => {
-                      setError("");
-                      setRange((r) => {
-                        const next = nextRange(r, day);
-                        if (next.from && next.to) setCalendarOpen(false);
-                        return next;
-                      });
-                    }}
-                    disabled={{ before: new Date() }}
-                    showOutsideDays
-                    className="et-calendar et-calendar--ds font-sans"
-                  />
+          {/* The boarding pass */}
+          <form aria-label="Start a trip" onSubmit={start} className="relative isolate mt-9 flex max-w-[1040px] flex-col text-ink md:flex-row">
+            {/* Paper with notches on its own layer, so the mask doesn't clip the pop-up lists. */}
+            <span aria-hidden="true" className="absolute inset-0 -z-10 drop-shadow-[0_10px_24px_rgba(19,34,56,.35)]">
+              <span className="et-ticket block h-full w-full rounded-md bg-paper" />
+            </span>
+            <div className="grid flex-1 grid-cols-1 sm:grid-cols-2">
+              <div className={`${cell} border-b sm:border-r`}>
+                <AirportField id="sfrom" label="From, optional" value={from} onChange={pickFrom} placeholder="Your home airport" bare />
+              </div>
+
+              <div className={`${cell} border-b`}>
+                <label htmlFor="sdest" className="text-sm font-semibold text-ink-muted">
+                  To
+                </label>
+                <input
+                  id="sdest"
+                  type="text"
+                  autoComplete="off"
+                  placeholder="City or country"
+                  value={query}
+                  onChange={(e) => {
+                    setQuery(e.target.value);
+                    setDestination(null);
+                    setError("");
+                    fetchSuggestions(e.target.value);
+                  }}
+                  className={field}
+                />
+                {suggestions.length > 0 && (
+                  <ul className="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-md border border-line bg-surface shadow-pop">
+                    {suggestions.map((s) => (
+                      <li key={s.place_id}>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setDestination({
+                              name: s.description,
+                              main: s.structured_formatting?.main_text ?? s.description.split(",")[0],
+                              placeId: s.place_id,
+                            });
+                            setQuery(s.description);
+                            setSuggestions([]);
+                          }}
+                          className="w-full border-b border-line px-4 py-3 text-left last:border-0 hover:bg-paper"
+                        >
+                          <span className="block font-semibold">{s.structured_formatting?.main_text ?? s.description}</span>
+                          <span className="block text-sm text-ink-muted">{s.structured_formatting?.secondary_text}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </div>
+
+              {[
+                ["Depart", range.from, "sdep"],
+                ["Return", range.to, "sret"],
+              ].map(([label, date, id], i) => (
+                <div key={id} className={`${cell} ${i === 0 ? "border-b sm:border-b-0 sm:border-r" : ""}`}>
+                  <span id={`${id}-l`} className="text-sm font-semibold text-ink-muted">
+                    {label}
+                  </span>
+                  <button
+                    type="button"
+                    aria-labelledby={`${id}-l`}
+                    aria-expanded={calendarOpen}
+                    onClick={() => setCalendarOpen((o) => !o)}
+                    className={`${field} ${date ? "" : "font-semibold text-ink-muted"}`}
+                  >
+                    {date ? fmt(date) : "Pick a day"}
+                  </button>
+                  {i === 0 && calendar}
                 </div>
-              )}
+              ))}
             </div>
 
-            <button
-              type="submit"
-              className="min-h-[52px] rounded-full bg-marigold px-7 text-[17px] font-bold text-[#132238] hover:opacity-90"
-            >
-              Start planning
-            </button>
-            {error && (
-              <p role="alert" className="w-full font-semibold text-marigold-ink">
-                {error}
-              </p>
-            )}
+            {/* Stub, past the perforation */}
+            <div className="flex flex-col justify-between gap-4 border-t-2 border-dashed border-line p-5 md:w-[230px] md:border-l-2 md:border-t-0">
+              <div>
+                <p className="text-sm font-semibold text-ink-muted">Trip length</p>
+                <p className="font-display text-[44px] font-black leading-none">{days ?? "?"}</p>
+                <p className="text-sm text-ink-muted">{days === 1 ? "day" : "days"}</p>
+              </div>
+              <button type="submit" className="min-h-[52px] w-full rounded-full bg-marigold px-6 text-[17px] font-bold text-[#132238] hover:opacity-90">
+                Start planning
+              </button>
+            </div>
           </form>
+          {error && (
+            <p role="alert" className="mt-3 font-semibold text-marigold">
+              {error}
+            </p>
+          )}
 
-          <p className="mt-4 text-[15px] text-on-lagoon-muted">
+          <p className="mt-4 text-[15px] text-[#F1F4F2]/85">
             {user ? (
               "Your trips are saved to your account."
             ) : configured ? (
@@ -199,11 +315,14 @@ export default function NewTripPage() {
               </>
             )}
           </p>
+          {pins.length > 0 && !city && (
+            <p className="mt-2 text-sm text-[#F1F4F2]/75">The yellow dots are places travelers shared trips to lately.</p>
+          )}
         </div>
       </section>
 
-      <main className="mx-auto w-full max-w-[1280px] min-[1800px]:max-w-[1600px] px-4 sm:px-8 pb-20 pt-14">
-        <PopularTrips />
+      <main className="mx-auto w-full max-w-[1280px] px-4 pb-20 pt-14 min-[1800px]:max-w-[1600px] sm:px-8">
+        <PopularTrips shared={shared} />
 
         <section aria-label="What you get" className="grid grid-cols-[repeat(auto-fit,minmax(280px,1fr))] gap-8 border-t border-line pt-10">
           {[
