@@ -1,5 +1,6 @@
 "use client";
 
+import { readApi } from "@/lib/apiCache";
 import { useState } from "react";
 import PlaceSearch from "@/components/PlaceSearch";
 
@@ -15,7 +16,12 @@ export default function StartPointPicker({ tripPlaceId, onPick, onCancel }) {
     setError(null);
     try {
       const res = await fetch(`/api/place-locations?ids=${encodeURIComponent(place.id)}`);
-      const { locations = {} } = await res.json();
+      const data = await readApi(res);
+      if (data.rateLimited) {
+        setError(data.error);
+        return;
+      }
+      const { locations = {} } = data;
       if (!locations[place.id]) {
         setError("Couldn't find that place on the map. Try another result.");
         return;

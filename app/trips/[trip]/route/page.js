@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import Link from "next/link";
 import TripShell from "@/components/TripShell";
 import { PlaceholderTag } from "@/components/Placeholder";
@@ -12,7 +12,7 @@ import { btnPrimary, card, h1, h2, input, label } from "@/lib/ui";
 // The design's "Route": the cities on the trip in order. Trips have one city
 // for now, so adding cities and travel between them is a placeholder.
 function Route({ trip }) {
-  const [days] = useState(() => tripDays(trip));
+  const days = useMemo(() => tripDays(trip), [trip]);
   const city = trip.destination.split(",")[0];
   const stay = getDayStart(trip, days[0]?.key);
   const planned = days.filter((d) => d.stops.length).length;

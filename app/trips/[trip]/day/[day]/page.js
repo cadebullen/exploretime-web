@@ -13,6 +13,7 @@ import WeatherIcon from "@/components/WeatherIcon";
 import EditTripModal from "@/components/EditTripModal";
 import TripTabs from "@/components/TripTabs";
 import ShareTripModal from "@/components/ShareTripModal";
+import { SYNCED_EVENT } from "@/lib/sync";
 import { countryFor } from "@/lib/countries";
 import DayActivities from "@/components/DayActivities";
 import { getDaysArray, dayKey } from "@/lib/utils";
@@ -57,7 +58,10 @@ export default function DayDetailsPage() {
   const dayNumber = Number(params.day);
   const slug = params.trip;
 
+  // Loads the trip and this day's plan from storage. Runs again when a sync
+  // brings changes from another device.
   useEffect(() => {
+    const load = () => {
     const t = findTripBySlug(slug);
     if (!t) {
       router.replace("/home");
@@ -107,6 +111,10 @@ export default function DayDetailsPage() {
     });
     setPlannedCounts(counts);
     setProfile(getTripActivityProfile(t));
+    };
+    load();
+    window.addEventListener(SYNCED_EVENT, load);
+    return () => window.removeEventListener(SYNCED_EVENT, load);
   }, [dayNumber, slug, router]);
 
   const selectedDay = useMemo(() => {

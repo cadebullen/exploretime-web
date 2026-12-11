@@ -1,5 +1,6 @@
 "use client";
 
+import { readApi } from "@/lib/apiCache";
 import { useState, useRef, useCallback, useEffect } from "react";
 import { DayPicker } from "react-day-picker";
 import "react-day-picker/dist/style.css";
@@ -39,7 +40,8 @@ export default function OnboardingPage() {
     debounce.current = setTimeout(async () => {
       try {
         const res = await fetch(`/api/places?input=${encodeURIComponent(text)}`);
-        const data = await res.json();
+        const data = await readApi(res);
+        if (data.rateLimited) setError(data.error);
         setSuggestions(data.predictions ?? []);
       } catch {
         setSuggestions([]);

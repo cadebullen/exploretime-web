@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import TripShell from "@/components/TripShell";
 import WeatherIcon from "@/components/WeatherIcon";
@@ -29,7 +29,7 @@ function pickDay(trip, days) {
 // today's essentials. Done and skipped stops are saved per day.
 function Today({ trip }) {
   const [unit] = useTempUnit();
-  const [days] = useState(() => tripDays(trip));
+  const days = useMemo(() => tripDays(trip), [trip]);
   const pick = pickDay(trip, days);
   const day = days[pick.index];
   const weather = useDayWeather(trip, day?.date);

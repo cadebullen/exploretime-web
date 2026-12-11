@@ -1,5 +1,6 @@
 "use client";
 
+import { readApi } from "@/lib/apiCache";
 import { useState } from "react";
 import PlaceSearch from "@/components/PlaceSearch";
 import { BLOCKS } from "@/lib/planOrder";
@@ -17,9 +18,9 @@ export default function AddPlacePicker({ tripPlaceId, onAdd, onCancel }) {
     setError(null);
     try {
       const res = await fetch(`/api/place-details?id=${encodeURIComponent(prediction.id)}`);
-      const data = await res.json();
+      const data = await readApi(res);
       if (data.error || !data.place) {
-        setError(`Couldn't add that place (${data.error ?? "no details"}).`);
+        setError(data.rateLimited ? data.error : `Couldn't add that place (${data.error ?? "no details"}).`);
         return;
       }
       onAdd({ ...data.place, timeBlock, detailsFetched: true });

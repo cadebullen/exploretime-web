@@ -46,3 +46,24 @@ test("importing something that isn't a trip file throws and adds nothing", () =>
   assert.throws(() => importTripFile({ exploretime: 1, trip: { destination: "X" } }));
   assert.equal(getTrips().length, 0);
 });
+
+test("importing reports each part through storage, so it syncs", async () => {
+  const { onStorageChange } = await import("@/lib/storage");
+  const a = addTrip(tripFields());
+  saveDayActivities(a, "2026-12-09", [{ id: "x" }]);
+  saveTripData(a, "budget", { expenses: [] });
+  const file = JSON.parse(JSON.stringify(buildTripFile(a)));
+  const seen = [];
+  const stop = onStorageChange((e) => seen.push(e));
+  importTripFile(file);
+  stop?.();
+  assert.ok(seen.length >= 3, `expected change events, got ${seen.length}`);
+});
+
+test("unknown keys in a trip file are ignored", () => {
+  const a = addTrip(tripFields());
+  const file = { ...buildTripFile(a), data: { "evil:key": 1, "dayActivities:2026-12-09": [{ id: "y" }] } };
+  const copy = importTripFile(file);
+  assert.equal(localStorage.getItem(`evil:${copy.id}:key`), null);
+  assert.deepEqual(getDayActivities(copy, "2026-12-09"), [{ id: "y" }]);
+});

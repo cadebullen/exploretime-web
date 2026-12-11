@@ -1,5 +1,6 @@
 "use client";
 
+import { readApi } from "@/lib/apiCache";
 import { useEffect, useRef, useState } from "react";
 
 // Search box for any kind of place near the trip's city. Calls
@@ -33,7 +34,7 @@ export default function PlaceSearch({
         const params = new URLSearchParams({ input: query });
         if (tripPlaceId) params.set("placeId", tripPlaceId);
         const res = await fetch(`/api/place-search?${params}`);
-        const data = await res.json();
+        const data = await readApi(res);
         if (data.error) setError(data.error);
         setResults(data.predictions ?? []);
       } catch {
