@@ -1,7 +1,7 @@
 "use client";
 
 import { cachedJson, readApi, TTL } from "@/lib/apiCache";
-import { useState, useRef, useCallback, useEffect, useMemo } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { DayPicker } from "react-day-picker";
 import "react-day-picker/dist/style.css";
 import { useRouter } from "next/navigation";
@@ -10,7 +10,6 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import PopularTrips from "@/components/PopularTrips";
 import HeroMap from "@/components/HeroMap";
-import AirportField from "@/components/AirportField";
 import { useAuth } from "@/components/AuthProvider";
 import { useSharedTrips } from "@/lib/useSharedTrips";
 import { useCityPhoto } from "@/lib/useCityPhoto";
@@ -18,6 +17,77 @@ import { addTrip, getTrips, tripPath } from "@/lib/storage";
 import { nextRange } from "@/lib/utils";
 
 const HOME_AIRPORT_KEY = "homeAirport"; // display preference, shared with Flights
+const HOME_CITY_KEY = "homeCity"; // { name, main, placeId }, stays in this browser
+
+const ticketField = "w-full truncate bg-transparent text-left text-xl font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-muted";
+
+// A city search (Google Places) without a box, for a cell of the boarding
+// pass. value: { name, main, placeId } | null.
+function CityField({ id, label, value, onPick, onType, placeholder, onRateLimit }) {
+  const [text, setText] = useState(value?.name ?? "");
+  const [options, setOptions] = useState([]);
+  const timer = useRef(null);
+  // Show a picked place; clearing the value while typing keeps the text.
+  useEffect(() => {
+    if (value) setText(value.name);
+  }, [value]);
+
+  const search = (q) => {
+    clearTimeout(timer.current);
+    if (!q.trim()) return setOptions([]);
+    timer.current = setTimeout(async () => {
+      try {
+        const data = await readApi(await fetch(`/api/places?input=${encodeURIComponent(q)}`));
+        if (data.rateLimited) onRateLimit?.(data.error);
+        setOptions(data.predictions ?? []);
+      } catch {
+        setOptions([]);
+      }
+    }, 300);
+  };
+
+  return (
+    <>
+      <label htmlFor={id} className="text-sm font-semibold text-ink-muted">
+        {label}
+      </label>
+      <input
+        id={id}
+        type="text"
+        autoComplete="off"
+        placeholder={placeholder}
+        value={text}
+        onChange={(e) => {
+          setText(e.target.value);
+          onType?.();
+          search(e.target.value);
+        }}
+        onBlur={() => setTimeout(() => setOptions([]), 150)}
+        className={ticketField}
+      />
+      {options.length > 0 && (
+        <ul className="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-md border border-line bg-surface shadow-pop">
+          {options.map((s) => (
+            <li key={s.place_id}>
+              <button
+                type="button"
+                onMouseDown={(e) => e.preventDefault()}
+                onClick={() => {
+                  onPick({ name: s.description, main: s.structured_formatting?.main_text ?? s.description.split(",")[0], placeId: s.place_id });
+                  setOptions([]);
+                }}
+                className="w-full border-b border-line px-4 py-3 text-left last:border-0 hover:bg-paper"
+              >
+                <span className="block font-semibold">{s.structured_formatting?.main_text ?? s.description}</span>
+                <span className="block text-sm text-ink-muted">{s.structured_formatting?.secondary_text}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </>
+  );
+}
 
 const fmt = (date) => (date ? date.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }) : "");
 
@@ -37,23 +107,20 @@ export default function NewTripPage() {
   const router = useRouter();
   const { configured, user } = useAuth();
   const shared = useSharedTrips(30);
-  const [query, setQuery] = useState("");
-  const [suggestions, setSuggestions] = useState([]);
   const [destination, setDestination] = useState(null); // { name, main, placeId }
   const [focus, setFocus] = useState(null); // { lat, lng } of the destination
-  const [from, setFrom] = useState(null); // home airport, optional
+  const [from, setFrom] = useState(null); // home city, optional
   const [range, setRange] = useState({ from: undefined, to: undefined });
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [error, setError] = useState("");
   const [hasTrips, setHasTrips] = useState(false);
   const [photoIn, setPhotoIn] = useState(false);
-  const debounce = useRef(null);
   const photo = useCityPhoto(destination?.placeId, 1400);
 
   useEffect(() => {
     setHasTrips(getTrips().length > 0);
     try {
-      setFrom(JSON.parse(localStorage.getItem(HOME_AIRPORT_KEY) ?? "null"));
+      setFrom(JSON.parse(localStorage.getItem(HOME_CITY_KEY) ?? "null"));
     } catch {}
   }, []);
 
@@ -86,29 +153,19 @@ export default function NewTripPage() {
     [shared],
   );
 
-  const fetchSuggestions = useCallback((text) => {
-    clearTimeout(debounce.current);
-    if (!text.trim()) {
-      setSuggestions([]);
-      return;
-    }
-    debounce.current = setTimeout(async () => {
-      try {
-        const res = await fetch(`/api/places?input=${encodeURIComponent(text)}`);
-        const data = await readApi(res);
-        if (data.rateLimited) setError(data.error);
-        setSuggestions(data.predictions ?? []);
-      } catch {
-        setSuggestions([]);
-      }
-    }, 300);
-  }, []);
-
+  // Remember the home city, and its airport code for the Flights page.
   const pickFrom = (v) => {
     setFrom(v);
     try {
-      if (v) localStorage.setItem(HOME_AIRPORT_KEY, JSON.stringify(v));
+      localStorage.setItem(HOME_CITY_KEY, JSON.stringify(v));
     } catch {}
+    fetch(`/api/flights/places?term=${encodeURIComponent(v.main)}`)
+      .then(readApi)
+      .then((d) => {
+        const code = (d.places ?? []).find((p) => p.type === "city") ?? d.places?.[0];
+        if (code) localStorage.setItem(HOME_AIRPORT_KEY, JSON.stringify(code));
+      })
+      .catch(() => {});
   };
 
   const start = (e) => {
@@ -127,7 +184,7 @@ export default function NewTripPage() {
   const days = range.from && range.to ? Math.round((range.to - range.from) / 86400000) + 1 : null;
   const city = destination?.main ?? null;
   const headline = city ?? "Where to next?";
-  const field = "w-full bg-transparent text-left text-xl font-bold text-ink outline-none placeholder:font-semibold placeholder:text-ink-muted";
+  const field = ticketField;
   const cell = "relative flex flex-col gap-1 border-line px-5 py-4 focus-within:bg-lagoon-tint";
 
   const calendar = calendarOpen && (
@@ -208,51 +265,25 @@ export default function NewTripPage() {
             </span>
             <div className="grid flex-1 grid-cols-1 sm:grid-cols-2">
               <div className={`${cell} border-b sm:border-r`}>
-                <AirportField id="sfrom" label="From, optional" value={from} onChange={pickFrom} placeholder="Your home airport" bare />
+                <CityField id="sfrom" label="From, optional" value={from} onPick={pickFrom} placeholder="Your home city" onRateLimit={setError} />
               </div>
 
               <div className={`${cell} border-b`}>
-                <label htmlFor="sdest" className="text-sm font-semibold text-ink-muted">
-                  To
-                </label>
-                <input
+                <CityField
                   id="sdest"
-                  type="text"
-                  autoComplete="off"
-                  placeholder="City or country"
-                  value={query}
-                  onChange={(e) => {
-                    setQuery(e.target.value);
+                  label="To"
+                  value={destination}
+                  onPick={(v) => {
+                    setDestination(v);
+                    setError("");
+                  }}
+                  onType={() => {
                     setDestination(null);
                     setError("");
-                    fetchSuggestions(e.target.value);
                   }}
-                  className={field}
+                  placeholder="City or country"
+                  onRateLimit={setError}
                 />
-                {suggestions.length > 0 && (
-                  <ul className="absolute left-0 right-0 top-full z-30 mt-1 overflow-hidden rounded-md border border-line bg-surface shadow-pop">
-                    {suggestions.map((s) => (
-                      <li key={s.place_id}>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setDestination({
-                              name: s.description,
-                              main: s.structured_formatting?.main_text ?? s.description.split(",")[0],
-                              placeId: s.place_id,
-                            });
-                            setQuery(s.description);
-                            setSuggestions([]);
-                          }}
-                          className="w-full border-b border-line px-4 py-3 text-left last:border-0 hover:bg-paper"
-                        >
-                          <span className="block font-semibold">{s.structured_formatting?.main_text ?? s.description}</span>
-                          <span className="block text-sm text-ink-muted">{s.structured_formatting?.secondary_text}</span>
-                        </button>
-                      </li>
-                    ))}
-                  </ul>
-                )}
               </div>
 
               {[
