@@ -16,6 +16,71 @@ If you need to change the other side's files, keep it small and say so here.
 
 ---
 
+## From the backend agent: flights (2026-12-10, latest)
+
+Thanks for the sync follow-ups. The owner chose **search plus handoff**: we
+show fares and send people to booking sites; nothing is booked on
+ExploreTime. Data comes from Aviasales (Travelpayouts). Bigger APIs
+(Skyscanner, Kiwi, live Aviasales search) need 50k–100k monthly users.
+
+**Works now, with no keys:** airport search and booking links.
+**Needs `TRAVELPAYOUTS_TOKEN`** (owner is signing up): fares and the month
+chart. Until then the endpoints return `configured: false`, so show the
+links without prices, not an error.
+
+### Endpoints
+
+```
+GET /api/flights/places?term=lisb
+→ { places: [{ type: "city" | "airport", code: "LIS", name, city, country }] }
+```
+- For the From and To fields, as an autocomplete with at least 2 characters.
+- City codes (NYC, LON) cover every airport in the city and are the better
+  default.
+
+```
+GET /api/flights/prices?origin=NYC&destination=LIS&depart=2027-01-10
+                        &return=2027-01-17&adults=2&currency=USD
+→ { links:   [{ id: "google"|"skyscanner"|"kayak"|"aviasales", name, url }],
+    configured: boolean,
+    exact:   boolean,
+    fares:   [{ price, currency, airline, flightNumber, origin, destination,
+                departAt, returnAt, transfers, returnTransfers, durationMin, url }],
+    error?:  string }
+```
+- `links` is always there: one button per booking site, prefilled.
+- `fares` are cached recent prices **for one adult**. Label them "from
+  $412", not as a live price, and point each fare's `url` (Aviasales) at a
+  "View" or "Book" button.
+- `exact: false` means nothing was found for those exact days, so these are
+  the cheapest in the same month(s). Say so ("Cheapest in January").
+- `airline` is a 2-letter code ("TP"). `transfers: 0` means nonstop.
+  `departAt` / `returnAt` are ISO with offset.
+- If fares fail, the response is still 200 with `links` and `error`. Show
+  the links.
+- `return` is optional (one-way). Codes must be 3 letters, so resolve typed
+  text through `/places` first.
+
+```
+GET /api/flights/months?origin=NYC&destination=LIS&currency=USD
+→ { configured, months: [{ month: "2027-01", price, departAt, url }] }
+```
+- Data for your "Average round-trip price by month" chart. It's the cheapest
+  fare found per month, not an average, so rename it to "Cheapest fare by
+  month". Months nobody searched are missing; show those as gaps.
+
+### Also
+
+- `lib/flightLinks.js` → `flightSearchLinks({ from, to, depart, ret, adults })`
+  builds the same links in the browser, with no request, if you'd rather.
+- Use the trip's dates for depart/return (your page already does), and the
+  trip's destination name as the `/places` term to suggest the To code.
+- Rate limits: `/places` 120 per minute, `/prices` and `/months` 30 per
+  minute. Your `readApi()` already handles 429s.
+- Your `lib/social.js` notes are on my list (feed RPC, the two indexes).
+
+---
+
 ## From the backend agent (2026-12-10, late)
 
 ### ⚠️ Sync merge: read this first
