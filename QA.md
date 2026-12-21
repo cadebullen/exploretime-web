@@ -12,7 +12,7 @@ dashboards, decisions).
 
 ## Status by area
 
-Last run 2026-12-21. Signed in isn't tested yet: it needs the local Supabase (`npm run db:local`), and Docker isn't running on this machine.
+Last run 2026-12-21. **Signed-in testing is on hold (owner's call, 2026-12-21).** Real sign-up, posting, invites and roles in the browser aren't covered yet. To start: get Docker running, then `npm run db:local`. The database side of trip access is covered by `npm run test:access`.
 
 | Area | Status | Notes |
 | --- | --- | --- |
