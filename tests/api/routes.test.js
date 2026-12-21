@@ -104,6 +104,19 @@ describe("/api/recommendations", async () => {
     }
   });
 
+  it("base=0 runs only the interest searches", async () => {
+    const { clearServerCache } = await import("@/lib/serverCache");
+    clearServerCache();
+    const queries = [];
+    mockFetch((url, init) => {
+      if (url.includes("searchText")) queries.push(JSON.parse(init.body).textQuery);
+      return { places: [] };
+    });
+    expect((await GET(req("/api/recommendations?city=Lisbon&interests=spa&base=0"))).status).toBe(200);
+    expect(queries).toHaveLength(1);
+    expect((await GET(req("/api/recommendations?city=Lisbon&base=0"))).status).toBe(400);
+  });
+
   it("hides Google's error text from the client", async () => {
     mockFetch(() => Response.json({ error: { message: "API key AIza... invalid" } }, { status: 403 }));
     const res = await GET(req("/api/recommendations?city=Lisbon"));

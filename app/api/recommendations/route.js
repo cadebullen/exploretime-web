@@ -29,6 +29,9 @@ function withSource(place, q) {
 //   diets   (optional, up to 3 of: vegetarian, vegan, halal, kosher,
 //           gluten_free): food searches look for places that cater to
 //           them, and those places carry `diets: [...]`.
+//   base=0  (optional): only the interest searches, without the general
+//           ones (sights, breakfast, lunch, dinner…). For cards that want
+//           one kind of place, e.g. Self-care nearby: 1 search instead of 7.
 //   access=step_free (optional): leaves out places Google knows have no
 //           wheelchair-accessible entrance. Every place has
 //           `accessibility: { entrance, restroom, seating, parking }`
@@ -51,8 +54,10 @@ export async function GET(request) {
     .map((s) => s.trim())
     .filter((id) => Object.hasOwn(DIETS, id)))].slice(0, MAX_DIETS);
   const stepFree = searchParams.get("access") === "step_free";
+  const withBase = searchParams.get("base") !== "0";
 
   if (!city) return apiError("Missing 'city' parameter");
+  if (!withBase && interests.length === 0 && diets.length === 0) return apiError("'base=0' needs 'interests' or 'diets'");
   if (city.length > 100) return apiError("'city' is too long");
 
   const noKey = missingEnv("PLACES_KEY");
@@ -65,7 +70,7 @@ export async function GET(request) {
   const steer = (q) =>
     dietWord && q.category === "Food" ? { ...q, query: `${dietWord} ${q.query}`, diets: [diets[0]] } : q;
   const queries = [
-    ...BASE_QUERIES.map(steer),
+    ...(withBase ? BASE_QUERIES.map(steer) : []),
     ...[...new Set(interests)]
       .slice(0, MAX_INTEREST_QUERIES)
       .map((id) => steer({ id, ...INTEREST_QUERIES[id] })),

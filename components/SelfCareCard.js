@@ -23,7 +23,7 @@ export default function SelfCareCard({ city, placeId, start = null, planned = []
   useEffect(() => {
     if (!city) return;
     let cancelled = false;
-    const q = new URLSearchParams({ city, interests: "spa" });
+    const q = new URLSearchParams({ city, interests: "spa", base: "0" }); // base=0: only the spa search
     if (placeId) q.set("placeId", placeId);
     cachedJson(`/api/recommendations?${q}`, { ttl: TTL.long })
       .then((d) => !cancelled && setPlaces(d.places ?? []))

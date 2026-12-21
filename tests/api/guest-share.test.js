@@ -141,7 +141,8 @@ describe("/api/guest-share", () => {
     for (let i = 0; i < 21; i++) last = await post({ plan }, "7.7.7.7");
     expect(last.status).toBe(429);
     expect(last.headers.get("Retry-After")).toBe("42");
-    expect(admin.rpc).toHaveBeenCalledWith("hit_rate_limit", expect.objectContaining({ p_key: "guest-share:7.7.7.7", p_limit: 20 }));
+    expect(admin.rpc).toHaveBeenCalledWith("hit_rate_limit", expect.objectContaining({ p_key: expect.stringMatching(/^guest-share:[0-9a-f]{32}$/), p_limit: 20 }));
+    expect(JSON.stringify(admin.rpc.mock.calls)).not.toContain("7.7.7.7"); // IPs are stored hashed
   });
 
   it("says so when the server isn't set up for it", async () => {

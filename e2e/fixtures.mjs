@@ -39,13 +39,12 @@ function reply(path, url) {
   if (path === "/api/weather" || path === "/api/trip-weather" || path === "/api/day-weather") return { days: [] };
   if (path.startsWith("/api/flights/places")) return { places: [{ type: "city", code: "LIS", name: "Lisbon", city: "Lisbon", country: "Portugal" }] };
   if (path.startsWith("/api/flights/")) return { configured: false, links: [], fares: [], months: [] };
-  if (path === "/api/city-guide") return { configured: false };
   if (path === "/api/report-error") return { ok: true };
   return null;
 }
 
 export const test = base.extend({
-  page: async ({ page }, use) => {
+  page: async ({ page }, run) => {
     // Record what the page asked the API for, and fail on unexpected errors.
     page.apiCalls = [];
     page.consoleErrors = [];
@@ -62,8 +61,8 @@ export const test = base.extend({
       return route.fulfill({ status: 404, json: { error: `No e2e stub for ${url.pathname}` } });
     });
     // Google map tiles and fonts aren't needed for these tests.
-    await page.route(/https:\/\/(maps\.googleapis|maps\.gstatic|fonts\.gstatic|fonts\.googleapis)\.com\/.*/, (r) => r.abort());
-    await use(page);
+    await page.route(/https:\/\/(maps\.googleapis|maps\.gstatic|fonts\.gstatic|fonts\.googleapis)\.com\/.*|https:\/\/[a-z]+\.wikivoyage\.org\/.*/, (r) => r.abort());
+    await run(page);
   },
 });
 
