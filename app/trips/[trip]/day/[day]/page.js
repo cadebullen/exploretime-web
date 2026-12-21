@@ -1,5 +1,7 @@
 "use client";
 
+import dynamic from "next/dynamic";
+import WhenVisible from "@/components/WhenVisible";
 import { useKeyed } from "@/lib/useClient";
 import { cachedJson, TTL } from "@/lib/apiCache";
 import { useEffect, useMemo, useState } from "react";
@@ -13,11 +15,8 @@ import GettingAroundCard from "@/components/GettingAroundCard";
 import SelfCareCard from "@/components/SelfCareCard";
 import { cityForDay } from "@/lib/tripCities";
 import WeatherIcon from "@/components/WeatherIcon";
-import EditTripModal from "@/components/EditTripModal";
 import TripTabs from "@/components/TripTabs";
-import ShareTripModal from "@/components/ShareTripModal";
 import { DeviceOnlyBanner } from "@/components/States";
-import SuggestionsPanel from "@/components/SuggestionsPanel";
 import { useAuth } from "@/components/AuthProvider";
 import { roleOf, canEdit, accountTripId, suggest, ROLE_LABELS } from "@/lib/tripSharing";
 import { friendlyError } from "@/lib/social";
@@ -41,6 +40,11 @@ import {
   getDayMeta,
   saveDayMeta,
 } from "@/lib/storage";
+
+// Loaded when first opened, so the day page itself downloads less.
+const EditTripModal = dynamic(() => import("@/components/EditTripModal"));
+const ShareTripModal = dynamic(() => import("@/components/ShareTripModal"));
+const SuggestionsPanel = dynamic(() => import("@/components/SuggestionsPanel"));
 
 export default function DayDetailsPage() {
   const params = useParams();
@@ -430,7 +434,10 @@ export default function DayDetailsPage() {
       </div>
 
       <CurrencyCard destination={trip.destination} />
-      <GettingAroundCard start={start} stops={saved} imperial={unit === "F"} />
+      <WhenVisible minHeight={200}>
+        <GettingAroundCard start={start} stops={saved} imperial={unit === "F"} />
+      </WhenVisible>
+      <WhenVisible minHeight={200}>
       <SelfCareCard
         city={cityForDay(trip, dayNumber).name}
         placeId={cityForDay(trip, dayNumber).placeId}
@@ -439,6 +446,7 @@ export default function DayDetailsPage() {
         onAdd={canEdit(trip) ? (p) => toggleSave({ ...p, timeBlock: "Afternoon" }) : null}
         imperial={unit === "F"}
       />
+      </WhenVisible>
     </>
   );
 

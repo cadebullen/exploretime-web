@@ -1,9 +1,9 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import TripShell from "@/components/TripShell";
-import ShareTripModal from "@/components/ShareTripModal";
 import { roleOf } from "@/lib/tripSharing";
 import { PlaceholderTag } from "@/components/Placeholder";
 import { dayPath } from "@/lib/storage";
@@ -12,6 +12,8 @@ import { tripDays, shortDate } from "@/lib/tripPlan";
 import { buildIcs } from "@/lib/dayExport";
 import { formatClock } from "@/lib/openingHours";
 import { btnInk, btnOutline, card, h1, h2 } from "@/lib/ui";
+
+const ShareTripModal = dynamic(() => import("@/components/ShareTripModal"));
 
 function download(name, text, type) {
   const url = URL.createObjectURL(new Blob([text], { type }));

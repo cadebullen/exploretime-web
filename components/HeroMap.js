@@ -32,6 +32,11 @@ export default function HeroMap({ pins = [], focus = null, className = "" }) {
   useEffect(() => {
     if (!MAPS_KEY || !box.current) return;
     let cancelled = false;
+    // The map is decoration: load it after the page is ready to use, so it
+    // doesn't compete with the form and the photo.
+    const idle = window.requestIdleCallback ?? ((fn) => setTimeout(fn, 1200));
+    const cancelIdle = window.cancelIdleCallback ?? clearTimeout;
+    const handle = idle(() => {
     loadGoogleMaps()
       .then((maps) => {
         if (cancelled) return;
@@ -48,8 +53,10 @@ export default function HeroMap({ pins = [], focus = null, className = "" }) {
         setReady(true);
       })
       .catch(() => {});
+    });
     return () => {
       cancelled = true;
+      cancelIdle(handle);
     };
   }, []);
 

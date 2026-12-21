@@ -1,9 +1,9 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { useKeyed, useStored } from "@/lib/useClient";
 import { cachedJson, readApi, TTL } from "@/lib/apiCache";
 import { useState, useRef, useEffect, useMemo } from "react";
-import { DayPicker } from "react-day-picker";
 import "react-day-picker/dist/style.css";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -17,6 +17,9 @@ import { useCityPhotoSet } from "@/lib/useCityPhoto";
 import { addTrip, getTrips, tripPath } from "@/lib/storage";
 import { nextRange } from "@/lib/utils";
 import { getDefaultVisibility, loadPrefs } from "@/lib/notifyPrefs";
+
+// The calendar loads the first time it opens.
+const DayPicker = dynamic(() => import("react-day-picker").then((m) => m.DayPicker), { loading: () => <p className="p-4 text-ink-muted">Loading calendar…</p> });
 
 const HOME_AIRPORT_KEY = "homeAirport"; // display preference, shared with Flights
 const HOME_CITY_KEY = "homeCity"; // { name, main, placeId }, stays in this browser
@@ -232,6 +235,8 @@ export default function NewTripPage() {
           <img
             src={photo.src}
             srcSet={photo.srcSet}
+            fetchPriority="high"
+            decoding="async"
             sizes="100vw"
             alt=""
             className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-[1200ms] ${photoIn ? "opacity-100" : "opacity-0"}`}

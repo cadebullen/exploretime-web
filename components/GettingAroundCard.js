@@ -40,7 +40,7 @@ export default function GettingAroundCard({ start = null, stops = [], imperial =
     if (points.length < 2) return;
     let cancelled = false;
     MODES.forEach(([mode]) => {
-      const body = JSON.stringify({ stops: points, mode });
+      const body = { stops: points, mode };
       cachedJson("/api/route", { method: "POST", body, ttl: TTL.long })
         .then((d) => {
           if (cancelled) return;

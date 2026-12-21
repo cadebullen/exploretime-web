@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import { canEdit, roleOf, isSharedTripId, ROLE_LABELS } from "@/lib/tripSharing";
 import { cachedJson, TTL } from "@/lib/apiCache";
 import { useAuth } from "@/components/AuthProvider";
@@ -25,11 +26,12 @@ import {
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import DayCard from "@/components/DayCard";
-import EditTripModal from "@/components/EditTripModal";
 import HomeTripCard from "@/components/HomeTripCard";
 import WeatherIcon from "@/components/WeatherIcon";
 import GoodToKnow from "@/components/GoodToKnow";
 import CurrencyCard from "@/components/CurrencyCard";
+
+const EditTripModal = dynamic(() => import("@/components/EditTripModal"));
 
 const isPast = (t) => getDaysUntil(t.endDate) < 0;
 
