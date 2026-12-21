@@ -3,6 +3,7 @@
 import { useEffect } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import { startSync } from "@/lib/sync";
+import { claimGuestShares } from "@/lib/shareLinks";
 
 export const SYNC_EVENT = "exploretime:sync"; // detail: { state, at, error, added, refreshed }
 const STATUS_KEY = "cloudSyncStatus";
@@ -35,13 +36,16 @@ export default function CloudSync() {
   useEffect(() => {
     if (!supabase) return; // Supabase not configured: browser-only mode
     return startSync(supabase, {
-      onStatus: ({ state, error, changed, added }) =>
+      onStatus: ({ state, error, changed, added }) => {
+        // Guest links made before signing in become live links.
+        if (state === "synced") claimGuestShares();
         announce({
           state,
           at: Date.now(),
           ...(error ? { error } : {}),
           ...(state === "synced" ? { added: added ?? 0, refreshed: changed && !added ? 1 : 0 } : {}),
-        }),
+        });
+      },
     });
   }, [supabase]);
 
