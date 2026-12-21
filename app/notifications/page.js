@@ -10,6 +10,7 @@ import { btnOutline, card, h1 } from "@/lib/ui";
 import Avatar from "@/components/Avatar";
 import { useAuth } from "@/components/AuthProvider";
 import { activityFor, displayName, timeAgo } from "@/lib/social";
+import { getNotifyPrefs } from "@/lib/notifyPrefs";
 
 const READ_KEY = "notificationsRead";
 
@@ -17,19 +18,20 @@ const READ_KEY = "notificationsRead";
 // trips to rate. Messages from other travelers need Community.
 function buildItems() {
   const items = [];
+  const on = getNotifyPrefs();
   for (const t of getTrips()) {
     const city = t.destination.split(",")[0];
     const until = daysUntil(t);
     const end = Math.round((new Date(t.endDate) - new Date()) / 86400000);
-    if (until > 0 && until <= 30) {
+    if (on.tripSoon && until > 0 && until <= 30) {
       items.push({ id: `soon:${t.id}`, title: `${city} in ${until} day${until === 1 ? "" : "s"}`, body: "Check the plan and the checklist before you go.", href: tripPath(t, "checklist"), action: "Open checklist" });
     }
     const toBook = allStops(t).filter(({ stop }) => stop.reservable && !stop.booked);
-    if (end >= 0 && toBook.length) {
+    if (on.toBook && end >= 0 && toBook.length) {
       items.push({ id: `book:${t.id}:${toBook.length}`, title: `${toBook.length} place${toBook.length === 1 ? "" : "s"} to book in ${city}`, body: toBook.slice(0, 3).map((s) => s.stop.name).join(", "), href: dayPath(t, toBook[0].day.n), action: "See the plan" });
     }
     const ratings = getTripData(t, "ratings", null);
-    if (end < 0 && end > -60 && !ratings?.overall) {
+    if (on.rateTrip && end < 0 && end > -60 && !ratings?.overall) {
       items.push({ id: `rate:${t.id}`, title: `How was ${city}?`, body: "Rate the trip and the places you went.", href: tripPath(t, "rate"), action: "Rate trip" });
     }
   }
@@ -43,7 +45,10 @@ export default function NotificationsPage() {
   const [activity, setActivity] = useState(null);
   useEffect(() => {
     if (!supabase || !user) return;
-    activityFor(supabase, user.id).then(setActivity).catch(() => setActivity([]));
+    const on = getNotifyPrefs();
+    activityFor(supabase, user.id)
+      .then((list) => setActivity(list.filter((a) => on[a.kind] !== false)))
+      .catch(() => setActivity([]));
   }, [supabase, user]);
   useEffect(() => {
     setItems(buildItems());

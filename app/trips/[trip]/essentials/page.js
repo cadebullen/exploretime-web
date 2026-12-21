@@ -7,7 +7,8 @@ import PostCard from "@/components/PostCard";
 import { useAuth } from "@/components/AuthProvider";
 import { feed } from "@/lib/social";
 import { localTimeFor } from "@/components/GoodToKnow";
-import { PlaceholderTag } from "@/components/Placeholder";
+import { useCityGuide } from "@/components/CityGuide";
+import { phrasesFor } from "@/lib/phrases";
 import { countryFor, currencyName } from "@/lib/countries";
 import { getTripData, saveTripData } from "@/lib/storage";
 import { useDayWeather } from "@/lib/useDayWeather";
@@ -15,8 +16,8 @@ import { btnInk, card, h2, input } from "@/lib/ui";
 
 const TOPICS = ["Getting around", "Money", "Safety", "Food", "Other"];
 
-// The design's "Essentials and tips": country facts in a grid, more about the
-// city (placeholder until there's a data source), and tips. Your own tips are
+// The design's "Essentials and tips": country facts in a grid, a short city
+// guide from Wikivoyage, useful phrases, and tips. Your own tips are
 // saved per trip; tips from other travelers need the community backend.
 function Essentials({ trip, days }) {
   const city = trip.destination.split(",")[0];
@@ -24,6 +25,8 @@ function Essentials({ trip, days }) {
   const weather = useDayWeather(trip, days[0]?.date);
   const time = localTimeFor(weather?.timezone);
   const [tips, setTips] = useState([]);
+  const guide = useCityGuide(city);
+  const phrases = phrasesFor(country?.languages);
   const { supabase } = useAuth();
   const [shared, setShared] = useState([]); // posts about this city from Community
   useEffect(() => {
@@ -74,35 +77,63 @@ function Essentials({ trip, days }) {
       </section>
 
       <div className="mt-9 flex flex-wrap items-start gap-12">
-        {/* PLACEHOLDER: city details and phrases need a data source. */}
         <section aria-labelledby="ess-h" className="min-w-0 flex-[1_1_380px]">
           <h1 id="ess-h" className="font-display text-[clamp(32px,4.5vw,40px)] font-extrabold leading-tight">
             More about {city}
           </h1>
-          <PlaceholderTag className="mt-2" />
-          <div className="mt-3">
-            {[
-              ["Water", "[IS TAP WATER SAFE TO DRINK]"],
-              ["Getting around", "[TRANSIT CARD AND HOW TO PAY]"],
-              ["Neighborhoods", "[WHERE TO STAY AND WHAT EACH AREA IS LIKE]"],
-            ].map(([t, d]) => (
-              <div key={t} className="border-t border-field-border py-[18px]">
-                <h3 className="text-[17px] font-bold">{t}</h3>
-                <p className="mt-1.5 leading-relaxed text-ink-muted">{d}</p>
+          {guide === undefined ? (
+            <p className="mt-3 text-ink-muted">Getting the city guide…</p>
+          ) : guide ? (
+            <>
+              <div className="mt-3">
+                {guide.sections.map((sec) => (
+                  <div key={sec.label} className="border-t border-field-border py-[18px]">
+                    <h3 className="text-[17px] font-bold">{sec.label}</h3>
+                    <p className="mt-1.5 leading-relaxed text-ink-muted">{sec.text}</p>
+                    <a href={sec.url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-sm font-semibold text-link">
+                      Read more
+                    </a>
+                  </div>
+                ))}
               </div>
-            ))}
-          </div>
-          <div className={`${card} mt-5 border-dashed`}>
-            <h2 className={`${h2} mb-1.5`}>Useful phrases</h2>
-            <ul>
-              {["Thank you", "Good morning", "Excuse me", "The bill, please", "Do you speak English?"].map((p) => (
-                <li key={p} className="flex justify-between gap-4 border-b border-line py-2.5 last:border-0">
-                  <span>{p}</span>
-                  <strong className="text-right text-ink-muted">[IN {country?.languages?.split(/[ ,(]/)[0]?.toUpperCase() || "THE LOCAL LANGUAGE"}]</strong>
-                </li>
-              ))}
-            </ul>
-          </div>
+              <p className="border-t border-field-border pt-3 text-xs text-ink-muted">
+                From{" "}
+                <a href={guide.url} target="_blank" rel="noopener noreferrer" className="font-semibold text-link">
+                  Wikivoyage&apos;s {guide.title} guide
+                </a>
+                , shared under{" "}
+                <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer" className="text-link">
+                  CC BY-SA
+                </a>
+                .
+              </p>
+            </>
+          ) : (
+            <p className="mt-3 text-ink-muted">
+              There&apos;s no travel guide for {city} we can show here.{" "}
+              <a href={`https://en.wikivoyage.org/w/index.php?search=${encodeURIComponent(city)}`} target="_blank" rel="noopener noreferrer" className="font-semibold text-link">
+                Search Wikivoyage
+              </a>
+            </p>
+          )}
+          {phrases && (
+            <div className={`${card} mt-5`}>
+              <h2 className={`${h2} mb-1.5`}>Useful phrases in {phrases.language}</h2>
+              <ul>
+                {phrases.phrases.map((p) => (
+                  <li key={p.en} className="flex justify-between gap-4 border-b border-line py-2.5 last:border-0">
+                    <span className="text-ink-muted">{p.en}</span>
+                    <span className="text-right">
+                      <strong className="block" lang={phrases.code}>
+                        {p.say}
+                      </strong>
+                      {p.sound && <span className="text-sm text-ink-muted">{p.sound}</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
         </section>
 
         <section aria-labelledby="tips-h" className="min-w-0 flex-[999_1_560px]">

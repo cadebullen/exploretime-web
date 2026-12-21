@@ -15,6 +15,7 @@ import { useCommunityTrips } from "@/lib/useCommunityTrips";
 import { useCityPhotoSet } from "@/lib/useCityPhoto";
 import { addTrip, getTrips, tripPath } from "@/lib/storage";
 import { nextRange } from "@/lib/utils";
+import { getDefaultVisibility } from "@/lib/notifyPrefs";
 
 const HOME_AIRPORT_KEY = "homeAirport"; // display preference, shared with Flights
 const HOME_CITY_KEY = "homeCity"; // { name, main, placeId }, stays in this browser
@@ -177,6 +178,7 @@ export default function NewTripPage() {
       placeId: destination.placeId,
       startDate: range.from.toISOString(),
       endDate: range.to.toISOString(),
+      ...(getDefaultVisibility() !== "private" ? { visibility: getDefaultVisibility() } : {}),
     });
     router.push(tripPath(trip, "setup"));
   };

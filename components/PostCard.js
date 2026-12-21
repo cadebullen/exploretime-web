@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import Avatar from "@/components/Avatar";
 import { useAuth } from "@/components/AuthProvider";
-import { POST_TAGS, displayName, timeAgo, setLike, addComment, deleteComment, deletePost } from "@/lib/social";
+import { POST_TAGS, displayName, timeAgo, setLike, addComment, deleteComment, deletePost, reportPost, REPORT_REASONS, friendlyError } from "@/lib/social";
 import { btnInk, btnOutline, card, input } from "@/lib/ui";
 
 const tripLength = (t) => Math.round((new Date(t.end_date) - new Date(t.start_date)) / 86400000) + 1;
@@ -21,6 +21,64 @@ function Who({ profile, children }) {
   );
 }
 
+// "Report" on someone else's post: a reason and optional details, sent for
+// review. The post stays up until someone looks at it.
+function ReportDialog({ postId, onClose }) {
+  const { supabase, user } = useAuth();
+  const [reason, setReason] = useState("");
+  const [details, setDetails] = useState("");
+  const [state, setState] = useState({ busy: false, done: false, error: null });
+  const send = async (e) => {
+    e.preventDefault();
+    if (!reason) return setState({ ...state, error: "Pick a reason." });
+    setState({ busy: true, done: false, error: null });
+    try {
+      await reportPost(supabase, user.id, postId, reason, details);
+      setState({ busy: false, done: true, error: null });
+    } catch (err) {
+      setState({ busy: false, done: false, error: friendlyError(err) });
+    }
+  };
+  return (
+    <div role="dialog" aria-modal="true" aria-labelledby={`rep-${postId}`} className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
+      <div className="w-full max-w-md rounded-md border border-line bg-surface p-5 text-ink shadow-pop sm:p-6" onClick={(e) => e.stopPropagation()}>
+        <h2 id={`rep-${postId}`} className="text-xl font-bold">Report this post</h2>
+        {state.done ? (
+          <>
+            <p className="mt-3" role="status">Thanks. We&apos;ll take a look. The person who posted it won&apos;t know it was you.</p>
+            <button type="button" onClick={onClose} className={`${btnInk} mt-5`}>Done</button>
+          </>
+        ) : (
+          <form onSubmit={send} className="mt-3 space-y-3">
+            <fieldset>
+              <legend className="text-sm font-semibold">What&apos;s wrong with it?</legend>
+              <div className="mt-2 space-y-1.5">
+                {REPORT_REASONS.map(([value, text]) => (
+                  <label key={value} className="flex min-h-11 cursor-pointer items-center gap-3 rounded-md border border-line px-3">
+                    <input type="radio" name={`reason-${postId}`} value={value} checked={reason === value} onChange={() => setReason(value)} className="h-5 w-5 accent-[var(--lagoon)]" />
+                    {text}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+            <label className="flex flex-col gap-1.5 text-sm font-semibold">
+              Anything else? (optional)
+              <textarea rows={3} maxLength={1000} value={details} onChange={(e) => setDetails(e.target.value)} className={`${input} font-normal`} />
+            </label>
+            {state.error && <p role="alert" className="font-semibold text-danger">{state.error}</p>}
+            <div className="flex flex-wrap gap-3">
+              <button type="submit" disabled={state.busy} className="min-h-11 rounded-full bg-danger px-5 font-bold text-white disabled:opacity-60">
+                {state.busy ? "Sending…" : "Send report"}
+              </button>
+              <button type="button" onClick={onClose} className={btnOutline}>Cancel</button>
+            </div>
+          </form>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // One post in the community feed: who and when, the text, a linked trip,
 // likes and comments. Signed-out visitors can read but not react.
 export default function PostCard({ post, onDeleted }) {
@@ -28,6 +86,7 @@ export default function PostCard({ post, onDeleted }) {
   const [likes, setLikes] = useState(post.likes ?? []);
   const [comments, setComments] = useState(post.comments ?? []);
   const [showComments, setShowComments] = useState(false);
+  const [reporting, setReporting] = useState(false);
   const [text, setText] = useState("");
   const [error, setError] = useState(null);
   const liked = user && likes.includes(user.id);
@@ -78,7 +137,13 @@ export default function PostCard({ post, onDeleted }) {
             Delete
           </button>
         )}
+        {user && user.id !== post.author_id && (
+          <button type="button" onClick={() => setReporting(true)} className="ml-auto min-h-11 text-sm font-semibold text-ink-muted underline hover:text-danger">
+            Report
+          </button>
+        )}
       </div>
+      {reporting && <ReportDialog postId={post.id} onClose={() => setReporting(false)} />}
 
       {post.trip && (
         <Link href={`/community/trip/${post.trip.id}`} className="mt-4 block rounded-md bg-lagoon p-5 text-[#F1F4F2] no-underline hover:opacity-95">

@@ -1,7 +1,6 @@
 import Link from "next/link";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
-import { PlaceholderTag } from "@/components/Placeholder";
 import { btnPrimary, btnQuiet, input, label } from "@/lib/ui";
 
 // Log in and create account, from the design. Pass the working sign-in form
@@ -44,7 +43,7 @@ export default function AuthPage({ mode, children }) {
             </>
           ) : (
             <>
-            <PlaceholderTag className="mb-4">Accounts are coming later</PlaceholderTag>
+            <p className="mb-4 inline-block rounded-full bg-marigold-tint px-3 py-1 text-sm font-semibold text-marigold-ink">Accounts aren&apos;t set up on this copy of ExploreTime</p>
             <h1 className="font-display text-[clamp(36px,5.5vw,48px)] font-extrabold leading-none">{signup ? "Create an account" : "Log in"}</h1>
             <p className="mt-3 text-ink-muted">
               For now your trips are saved in this browser, no account needed.

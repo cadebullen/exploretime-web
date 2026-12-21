@@ -8,7 +8,9 @@ import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import GoodToKnow from "@/components/GoodToKnow";
 import CurrencyCard from "@/components/CurrencyCard";
-import { GettingAroundCard, BeautyNearbyCard } from "@/components/PlaceholderCards";
+import GettingAroundCard from "@/components/GettingAroundCard";
+import SelfCareCard from "@/components/SelfCareCard";
+import { cityForDay } from "@/lib/tripCities";
 import WeatherIcon from "@/components/WeatherIcon";
 import EditTripModal from "@/components/EditTripModal";
 import TripTabs from "@/components/TripTabs";
@@ -148,7 +150,8 @@ export default function DayDetailsPage() {
     let cancelled = false;
     setDayWeather(undefined);
     const params = new URLSearchParams({ date: dayKey(selectedDay.date) });
-    if (trip.placeId) params.set("placeId", trip.placeId);
+    const here = cityForDay(trip, dayNumber);
+    if (here.placeId) params.set("placeId", here.placeId);
     cachedJson(`/api/day-weather?${params}`, { ttl: TTL.long })
       .then((d) => !cancelled && setDayWeather(d.error ? null : d))
       .catch(() => !cancelled && setDayWeather(null));
@@ -162,11 +165,12 @@ export default function DayDetailsPage() {
   useEffect(() => {
     if (!trip || !profile) return;
     let cancelled = false;
+    const here = cityForDay(trip, dayNumber);
     const params = new URLSearchParams({
-      city: trip.destination,
+      city: here.name,
       interests: interestsKey,
     });
-    if (trip.placeId) params.set("placeId", trip.placeId);
+    if (here.placeId) params.set("placeId", here.placeId);
 
     setPlacesLoading(true);
     setPlacesError(null);
@@ -364,7 +368,7 @@ export default function DayDetailsPage() {
 
   if (!trip || !selectedDay) return null;
 
-  const city = trip.destination.split(",")[0];
+  const city = cityForDay(trip, dayNumber).name.split(",")[0];
   const country = countryFor(trip.destination);
   const where = country?.name ?? trip.destination.split(",").pop().trim();
   const NUMBERS = ["zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"];
@@ -444,8 +448,15 @@ export default function DayDetailsPage() {
       </div>
 
       <CurrencyCard destination={trip.destination} />
-      <GettingAroundCard />
-      <BeautyNearbyCard />
+      <GettingAroundCard start={start} stops={saved} imperial={unit === "F"} />
+      <SelfCareCard
+        city={cityForDay(trip, dayNumber).name}
+        placeId={cityForDay(trip, dayNumber).placeId}
+        start={start}
+        planned={saved.map((p) => p.id)}
+        onAdd={canEdit(trip) ? (p) => toggleSave({ ...p, timeBlock: "Afternoon" }) : null}
+        imperial={unit === "F"}
+      />
     </>
   );
 
@@ -543,7 +554,7 @@ export default function DayDetailsPage() {
           places={places}
           placesLoading={placesLoading}
           placesError={placesError}
-          city={trip.destination.split(",")[0]}
+          city={cityForDay(trip, dayNumber).name.split(",")[0]}
           dayIndex={dayNumber - 1}
           date={selectedDay.date}
           saved={saved}

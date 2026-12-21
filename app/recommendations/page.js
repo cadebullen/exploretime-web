@@ -6,7 +6,7 @@ import Link from "next/link";
 import PageShell from "@/components/PageShell";
 import TripStyleWizard from "@/components/TripStyleWizard";
 import { PlaceCard, scorePlace } from "@/components/DayActivities";
-import { PlaceholderTag } from "@/components/Placeholder";
+import { DIETS, MAX_DIETS } from "@/lib/placeCategories";
 import {
   getTrips,
   getActiveTrip,
@@ -15,6 +15,8 @@ import {
   saveTripActivityProfile,
   getDayActivities,
   saveDayActivities,
+  getTripData,
+  saveTripData,
   dayPath,
 } from "@/lib/storage";
 import { INTEREST_OPTIONS, BUDGET_OPTIONS, VIBE_OPTIONS, SOCIAL_OPTIONS, normalizeProfile, DEFAULT_PROFILE } from "@/lib/tripStyle";
@@ -34,6 +36,7 @@ export default function RecommendationsPage() {
   const [places, setPlaces] = useState([]);
   const [status, setStatus] = useState("idle"); // idle | loading | error
   const [days, setDays] = useState([]);
+  const [needs, setNeeds] = useState({ diets: [], access: null }); // saved per trip
 
   useEffect(() => {
     const list = getTrips();
@@ -45,14 +48,24 @@ export default function RecommendationsPage() {
     if (!trip) return;
     setProfile(normalizeProfile(getTripActivityProfile(trip) ?? DEFAULT_PROFILE));
     setDays(tripDays(trip));
+    const n = getTripData(trip, "needs", null);
+    setNeeds({ diets: Array.isArray(n?.diets) ? n.diets : [], access: n?.access ?? null });
   }, [trip]);
 
+  const saveNeeds = (next) => {
+    setNeeds(next);
+    saveTripData(trip, "needs", next);
+  };
+
   const interestsKey = profile?.interests.join(",");
+  const dietsKey = needs.diets.join(",");
   useEffect(() => {
     if (!trip || !interestsKey) return;
     let cancelled = false;
     const params = new URLSearchParams({ city: trip.destination, interests: interestsKey });
     if (trip.placeId) params.set("placeId", trip.placeId);
+    if (dietsKey) params.set("diets", dietsKey);
+    if (needs.access) params.set("access", needs.access);
     setStatus("loading");
     cachedJson(`/api/recommendations?${params}`, { ttl: TTL.long })
       .then((d) => {
@@ -65,7 +78,7 @@ export default function RecommendationsPage() {
     return () => {
       cancelled = true;
     };
-  }, [trip, interestsKey]);
+  }, [trip, interestsKey, dietsKey, needs.access]);
 
   const saveProfile = (next) => {
     setProfile(next);
@@ -168,10 +181,41 @@ export default function RecommendationsPage() {
                 ))}
               </div>
             </fieldset>
-            <div className="rounded-md border border-dashed border-[#3A4D6B] p-3.5">
-              <PlaceholderTag />
-              <p className="mt-2 text-sm text-[#C7D2DD]">Dietary needs and getting-around filters are coming later.</p>
-            </div>
+            <fieldset>
+              <legend className="font-bold">Dietary needs</legend>
+              <p className="text-sm text-[#C7D2DD]">Up to {MAX_DIETS}. Food ideas lean toward places found to cater to them; check with each place.</p>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {Object.entries(DIETS).map(([id, d]) => {
+                  const on = needs.diets.includes(id);
+                  const full = !on && needs.diets.length >= MAX_DIETS;
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      aria-pressed={on}
+                      disabled={full}
+                      onClick={() => saveNeeds({ ...needs, diets: on ? needs.diets.filter((x) => x !== id) : [...needs.diets, id] })}
+                      className={`min-h-11 rounded-full border px-4 text-sm font-semibold disabled:opacity-40 ${on ? "border-marigold bg-marigold text-[#132238]" : "border-[#3A4D6B] text-[#F1F4F2]"}`}
+                    >
+                      {d.label}
+                    </button>
+                  );
+                })}
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend className="font-bold">Getting around</legend>
+              <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-3 text-sm font-semibold">
+                <input
+                  type="checkbox"
+                  checked={needs.access === "step_free"}
+                  onChange={(e) => saveNeeds({ ...needs, access: e.target.checked ? "step_free" : null })}
+                  className="h-5 w-5 accent-[var(--marigold)]"
+                />
+                Step-free entrances only
+              </label>
+              <p className="text-sm text-[#C7D2DD]">Leaves out places known to have steps at the entrance. Many places don&apos;t say, so check before you go.</p>
+            </fieldset>
           </section>
 
           <fieldset className="min-w-0 flex-[999_1_560px]">

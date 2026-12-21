@@ -48,7 +48,7 @@ function Composer({ onPosted }) {
   };
 
   return (
-    <form onSubmit={post} className={`${card} space-y-4`}>
+    <form id="composer" onSubmit={post} className={`${card} scroll-mt-28 space-y-4`}>
       <h2 className="text-lg font-bold">Share something</h2>
       <div className="flex flex-wrap gap-2" role="radiogroup" aria-label="What it's about">
         {POST_TAGS.map(([id, text]) => (
@@ -203,8 +203,33 @@ export default function CommunityPage() {
           <div className="rounded-md border-2 border-dashed border-field-border px-7 py-8">
             <p className="font-display text-[clamp(32px,4.5vw,40px)] font-extrabold leading-none">Nothing here yet</p>
             <p className="mt-2 text-ink-muted">
-              {scope === "following" ? "People you follow haven't posted anything that matches." : "Be the first to share a trip or a place you loved."}
+              {scope === "following"
+                ? "People you follow haven't posted anything that matches."
+                : tag || query
+                  ? "No posts match these filters."
+                  : "Be the first to share a trip or a place you loved."}
             </p>
+            <div className="mt-4 flex flex-wrap gap-3">
+              {(scope === "following" || tag || query) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setScope("everyone");
+                    setTag(null);
+                    setDestination("");
+                    setQuery("");
+                  }}
+                  className={btnOutline}
+                >
+                  Show everyone&apos;s posts
+                </button>
+              )}
+              {user && (
+                <a href="#composer" className="inline-flex min-h-11 items-center rounded-full bg-lagoon px-5 font-bold text-white no-underline">
+                  Recommend something
+                </a>
+              )}
+            </div>
           </div>
         )}
         {posts?.map((p) => (

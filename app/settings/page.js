@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import PageShell from "@/components/PageShell";
-import { PlaceholderTag } from "@/components/Placeholder";
+import { NOTIFY, useNotifyPrefs, getDefaultVisibility, saveDefaultVisibility } from "@/lib/notifyPrefs";
 import { useTempUnit } from "@/lib/units";
 import { useTheme, setTheme } from "@/lib/useTheme";
 import { getHomeCurrency, setHomeCurrency } from "@/lib/prefs";
@@ -14,7 +14,7 @@ import ProfileForm from "@/components/ProfileForm";
 import { useAuth } from "@/components/AuthProvider";
 import { SYNC_EVENT, getSyncStatus } from "@/components/CloudSync";
 import { useSignOut } from "@/lib/useSignOut";
-import { timeAgo } from "@/lib/social";
+import { timeAgo, VISIBILITY } from "@/lib/social";
 
 // Saves any unsynced trip changes, signs out and clears this browser.
 function SignOutButton() {
@@ -39,8 +39,7 @@ function AccountSection() {
 
   if (!configured) {
     return (
-      <section id="account" className={`${card} scroll-mt-28 border-dashed`}>
-        <PlaceholderTag className="mb-3" />
+      <section id="account" className={`${card} scroll-mt-28`}>
         <h2 className={h2}>Account</h2>
         <p className="mt-2 text-ink-muted">Accounts switch on once the Supabase keys are in .env.local.</p>
       </section>
@@ -223,48 +222,71 @@ export default function SettingsPage() {
 
           <AccountSection />
 
-          {/* PLACEHOLDER: notification and privacy settings need more backend. */}
-          <section id="notif" className={`${card} scroll-mt-28 border-dashed`}>
-            <PlaceholderTag className="mb-3" />
-            <h2 className={h2}>Notifications</h2>
-            <table className="mt-3 w-full text-left">
-              <thead>
-                <tr className="text-sm text-ink-muted">
-                  <th className="py-2 font-semibold">Tell me about</th>
-                  <th className="py-2 font-semibold">Push</th>
-                  <th className="py-2 font-semibold">Email</th>
-                </tr>
-              </thead>
-              <tbody>
-                {["Trip reminders", "Booking changes", "Weather changes", "New followers", "Replies and ratings"].map((n) => (
-                  <tr key={n} className="border-t border-line">
-                    <th className="py-2.5 font-normal">{n}</th>
-                    <td><input type="checkbox" disabled aria-label={`${n} by push`} className="h-5 w-5" /></td>
-                    <td><input type="checkbox" disabled aria-label={`${n} by email`} className="h-5 w-5" /></td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-
-          <section id="privacy" className={`${card} scroll-mt-28 border-dashed`}>
-            <PlaceholderTag className="mb-3" />
-            <h2 className={h2}>Privacy</h2>
-            {[
-              ["Public profile", "Others can see your profile, posted trips and ratings."],
-              ["Show my ratings on place pages", "Your name appears next to ratings you give."],
-            ].map(([t, d]) => (
-              <label key={t} className="mt-3 flex items-start gap-3 text-ink-muted">
-                <input type="checkbox" disabled className="mt-1 h-5 w-5" />
-                <span>
-                  <strong className="block text-ink">{t}</strong>
-                  {d}
-                </span>
-              </label>
-            ))}
-          </section>
+          <NotifySection />
+          <PrivacySection />
         </div>
       </div>
     </PageShell>
+  );
+}
+
+function NotifySection() {
+  const [prefs, setPrefs] = useNotifyPrefs();
+  return (
+    <section id="notif" className={`${card} scroll-mt-28`}>
+      <h2 className={h2}>Notifications</h2>
+      <p className="mt-1 text-ink-muted">What shows on your Notifications page. Saved in this browser.</p>
+      <ul className="mt-3">
+        {NOTIFY.map(([key, title, help]) => (
+          <li key={key} className="border-t border-line">
+            <label className="flex min-h-11 cursor-pointer items-start gap-3 py-3">
+              <input
+                type="checkbox"
+                checked={prefs[key]}
+                onChange={(e) => setPrefs({ ...prefs, [key]: e.target.checked })}
+                className="mt-0.5 h-5 w-5 accent-[var(--lagoon)]"
+              />
+              <span>
+                <strong className="block">{title}</strong>
+                {help && <span className="text-sm text-ink-muted">{help}</span>}
+              </span>
+            </label>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-2 text-sm text-ink-muted">ExploreTime doesn&apos;t send emails or phone alerts.</p>
+    </section>
+  );
+}
+
+function PrivacySection() {
+  const [vis, setVis] = useState("private");
+  useEffect(() => setVis(getDefaultVisibility()), []);
+  return (
+    <section id="privacy" className={`${card} scroll-mt-28`}>
+      <h2 className={h2}>Privacy</h2>
+      <fieldset className="mt-2">
+        <legend className="font-semibold">New trips start as</legend>
+        <div className="mt-2 space-y-2">
+          {VISIBILITY.map(([value, text]) => (
+            <label key={value} className={`flex min-h-11 cursor-pointer items-center gap-3 rounded-md border px-4 py-2.5 ${vis === value ? "border-marigold bg-marigold-tint" : "border-line"}`}>
+              <input
+                type="radio"
+                name="default-vis"
+                value={value}
+                checked={vis === value}
+                onChange={() => {
+                  setVis(value);
+                  saveDefaultVisibility(value);
+                }}
+                className="h-5 w-5 accent-[var(--lagoon)]"
+              />
+              <span className="font-semibold">{text}</span>
+            </label>
+          ))}
+        </div>
+        <p className="mt-2 text-sm text-ink-muted">You can change any trip later with Share. Shared trips show the plan, never your budget, bookings or notes.</p>
+      </fieldset>
+    </section>
   );
 }

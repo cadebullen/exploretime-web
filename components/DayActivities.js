@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { placeKind, priceLabel } from "@/lib/placeCategories";
+import { placeKind, priceLabel, DIETS } from "@/lib/placeCategories";
 import {
   hoursLabel,
   openTimesOfDay,
@@ -208,6 +208,18 @@ export function PlaceCard({ place, date, isSaved, otherDays = [], onToggle, addL
         <p className="mt-1 line-clamp-2 min-h-[2.5rem] text-sm text-ink-muted" title={place.address}>
           {place.address}
         </p>
+        {(place.diets?.length > 0 || place.accessibility?.entrance === true) && (
+          <p className="mt-2 flex flex-wrap gap-1.5">
+            {place.diets?.map((d) => (
+              <span key={d} title={`Found as ${DIETS[d]?.word ?? d}-friendly. Check with the place.`} className="rounded-full bg-booked-tint px-2.5 py-0.5 text-xs font-bold text-lagoon-deep">
+                {DIETS[d]?.label ?? d}-friendly
+              </span>
+            ))}
+            {place.accessibility?.entrance === true && (
+              <span className="rounded-full bg-lagoon-tint px-2.5 py-0.5 text-xs font-bold text-lagoon-deep">Step-free entrance</span>
+            )}
+          </p>
+        )}
         <p className="mt-3 h-7">
           {otherDays.length > 0 && (
             <span className="inline-flex items-center rounded-full bg-marigold-tint px-2.5 py-1 text-sm font-bold text-marigold-ink">
