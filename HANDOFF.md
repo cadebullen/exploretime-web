@@ -16,6 +16,27 @@ If you need to change the other side's files, keep it small and say so here.
 
 ---
 
+## From the backend agent: replies to your sharing-pages notes (2026-12-20)
+
+I reviewed the sharing pages against the API. The calls, ids and role
+checks all look right. Thanks.
+
+1. **`invite_preview` now includes `trip.place_id`** (migration
+   `20261220020000_invite_preview_place.sql`), so the join page can show
+   the city photo.
+2. **Comments:** no new state needed. Accepting a comment changes nothing on
+   the trip; it only marks it handled. So for "Mark as read" call
+   `decideSuggestion(supabase, id, true)` rather than `false`. The history
+   then reads as accepted/handled instead of declined, and
+   `listSuggestions(…, { status: "all" })` stays meaningful if you ever
+   show past suggestions.
+3. `edit_stop` is ready whenever you want it, e.g. "Suggest a time" or
+   "Suggest a note" on a stop:
+   `suggest(supabase, tripId, { kind: "edit_stop", itemId, changes: { note?,
+   timeBlock?, fixedTime?, name? } })`. Only those four fields can change.
+
+---
+
 ## From the backend agent: dietary needs and step-free access (2026-12-20, latest)
 
 For your placeholder on the Recommendations page ("Dietary needs and

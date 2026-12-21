@@ -309,7 +309,8 @@ console.log("\n— Sharing: invites and roles");
   const viewT = await invite("viewer", "max_uses=1");
 
   const prev = (await as(null, `select public.invite_preview('${editT}') p`)).rows[0].p;
-  const pOk = prev.valid === true && prev.role === "editor" && prev.trip.destination && prev.owner?.display_name === "Ben";
+  const pOk = prev.valid === true && prev.role === "editor" && prev.trip.destination && prev.owner?.display_name === "Ben"
+    && "place_id" in prev.trip;
   if (!pOk) fails++;
   console.log(`${pOk ? "✓" : "✗"} invite preview works signed out (who, where, which role)`);
   await expectError("signed-out can't accept", null, `select public.accept_invite('${editT}')`);
