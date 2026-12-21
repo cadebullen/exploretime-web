@@ -3,6 +3,8 @@
 import { useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import TripShell from "@/components/TripShell";
+import ShareTripModal from "@/components/ShareTripModal";
+import { roleOf } from "@/lib/tripSharing";
 import { PlaceholderTag } from "@/components/Placeholder";
 import { dayPath } from "@/lib/storage";
 import { buildTripFile, importTripFile } from "@/lib/tripFile";
@@ -21,11 +23,13 @@ function download(name, text, type) {
 }
 
 // The design's "Import and export". Calendar, trip file and printing work
-// now; importing bookings from email and view-only links need a backend.
+// now, and so do view-only links; importing bookings from email needs an
+// inbox integration.
 function ImportExport({ trip }) {
   const router = useRouter();
   const fileRef = useRef(null);
   const [message, setMessage] = useState("");
+  const [sharing, setSharing] = useState(false);
   const city = trip.destination.split(",")[0];
   const slugName = city.toLowerCase().replace(/[^a-z0-9]+/g, "-");
 
@@ -118,14 +122,19 @@ function ImportExport({ trip }) {
           </button>
         </div>
 
-        <div className={`${card} border-dashed print:hidden`}>
-          <PlaceholderTag className="mb-3" />
-          <h3 className={h2}>View-only link</h3>
-          <p className="mt-2 text-ink-muted">
-            Anyone with the link could see the day-by-day plan, without
-            bookings or the budget. Needs accounts, coming later.
-          </p>
-        </div>
+        {roleOf(trip) === "owner" && (
+          <div className={`${card} print:hidden`}>
+            <h3 className={h2}>View-only link</h3>
+            <p className="mt-2 text-ink-muted">
+              Anyone with the link sees the day-by-day plan, without your
+              bookings, budget or notes. No account needed to open it.
+            </p>
+            <button type="button" onClick={() => setSharing(true)} className={`${btnInk} mt-4`}>
+              Make a link
+            </button>
+          </div>
+        )}
+        {sharing && <ShareTripModal trip={trip} onClose={() => setSharing(false)} />}
 
         {/* Shown only when printing */}
         <div className="hidden print:block">

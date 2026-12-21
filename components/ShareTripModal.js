@@ -1,13 +1,146 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/AuthProvider";
-import { VISIBILITY, createPost } from "@/lib/social";
+import { VISIBILITY, createPost, friendlyError } from "@/lib/social";
 import { shareTrip } from "@/lib/shareTrip";
-import { btnPrimary, input, label } from "@/lib/ui";
+import { shareTripLink, listShareLinks, revokeShareLink, getGuestShare, revokeGuestShare } from "@/lib/shareLinks";
+import { accountTripId } from "@/lib/tripSharing";
+import { tripPath } from "@/lib/storage";
+import { btnInk, btnOutline, btnPrimary, input, label } from "@/lib/ui";
 
-// "Share" on a trip: who can see it, and an optional post to Community.
+const shortDay = (iso) => new Date(iso).toLocaleDateString("en-US", { month: "short", day: "numeric" });
+
+function CopyField({ url }) {
+  const [copied, setCopied] = useState(false);
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <input readOnly value={url} onFocus={(e) => e.target.select()} aria-label="Link" className={`${input} min-w-0 flex-1 text-sm`} />
+      <button
+        type="button"
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(url);
+            setCopied(true);
+            setTimeout(() => setCopied(false), 2000);
+          } catch {}
+        }}
+        className={btnInk}
+      >
+        {copied ? "Copied" : "Copy"}
+      </button>
+    </div>
+  );
+}
+
+// View-only links. Signed in: live links that always show the plan as it
+// is now (several can exist; each can be turned off). Signed out: one
+// snapshot link per trip, refreshed by sharing again.
+function ViewLinks({ trip }) {
+  const { user, supabase } = useAuth();
+  const signedIn = Boolean(user && supabase);
+  const [links, setLinks] = useState([]); // signed in
+  const [guest, setGuest] = useState(null); // signed out
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const tripId = trip.accountId ?? accountTripId(trip.id);
+
+  const load = useCallback(async () => {
+    if (signedIn) {
+      if (!tripId) return setLinks([]);
+      try {
+        setLinks(await listShareLinks(supabase, tripId));
+      } catch {
+        setLinks([]);
+      }
+    } else setGuest(getGuestShare(trip.id));
+  }, [signedIn, supabase, tripId, trip.id]);
+
+  useEffect(() => {
+    load();
+  }, [load]);
+
+  const run = async (fn) => {
+    setBusy(true);
+    setError(null);
+    try {
+      await fn();
+      await load();
+    } catch (e) {
+      setError(friendlyError(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const make = () => run(() => shareTripLink(supabase, trip.id, { signedIn }));
+
+  return (
+    <section aria-labelledby="links-h" className="space-y-3">
+      <div>
+        <h3 id="links-h" className="text-lg font-bold">View-only link</h3>
+        <p className="text-sm text-ink-muted">
+          Anyone with the link sees the day-by-day plan, without signing in. Never your budget, checklist, bookings or notes.
+        </p>
+      </div>
+
+      {signedIn ? (
+        <>
+          {links.map((l) => (
+            <div key={l.token} className="space-y-1.5">
+              <CopyField url={l.url} />
+              <p className="flex items-center justify-between text-sm text-ink-muted">
+                <span>Made {shortDay(l.created_at)}. Always shows the plan as it is now.</span>
+                <button type="button" disabled={busy} onClick={() => run(() => revokeShareLink(supabase, l.token))} className="font-semibold text-link underline">
+                  Turn off
+                </button>
+              </p>
+            </div>
+          ))}
+          <button type="button" disabled={busy} onClick={make} className={links.length ? btnOutline : btnPrimary}>
+            {busy ? "Making a link…" : links.length ? "Make another link" : "Make a link"}
+          </button>
+        </>
+      ) : (
+        <>
+          {guest && (
+            <div className="space-y-1.5">
+              <CopyField url={guest.url} />
+              <p className="text-sm text-ink-muted">
+                Shared {shortDay(guest.sharedAt)}. This link shows your plan as it was then; share again to update it. It stops
+                working {shortDay(guest.expiresAt)} unless you update it.{" "}
+                <Link href={`/signup?next=${encodeURIComponent(tripPath(trip, "travelers"))}`} className="font-semibold text-link">
+                  Sign up
+                </Link>{" "}
+                to keep it updated automatically.
+              </p>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <button type="button" disabled={busy} onClick={make} className={guest ? btnOutline : btnPrimary}>
+              {busy ? "Sharing…" : guest ? "Update the link" : "Make a link"}
+            </button>
+            {guest && (
+              <button type="button" disabled={busy} onClick={() => run(() => revokeGuestShare(trip.id))} className="min-h-11 px-2 font-semibold text-link underline">
+                Turn off
+              </button>
+            )}
+          </div>
+        </>
+      )}
+      {error && (
+        <p role="alert" className="font-semibold text-danger">
+          {error}
+        </p>
+      )}
+    </section>
+  );
+}
+
+// "Share" on a trip: a view-only link for anyone; signed in, also who can
+// find it in Community (with an optional post) and a way to invite people
+// who can suggest or edit.
 export default function ShareTripModal({ trip, onClose, onChanged }) {
   const { user, supabase } = useAuth();
   const [visibility, setVisibility] = useState(trip.visibility ?? "private");
@@ -38,7 +171,7 @@ export default function ShareTripModal({ trip, onClose, onChanged }) {
 
   return (
     <div role="dialog" aria-modal="true" aria-labelledby="share-h" className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
-      <div className="max-h-[92vh] w-full max-w-md overflow-y-auto rounded-md border border-line bg-surface p-4 text-ink shadow-pop sm:p-6" onClick={(e) => e.stopPropagation()}>
+      <div className="max-h-[92vh] w-full max-w-lg space-y-6 overflow-y-auto rounded-md border border-line bg-surface p-4 text-ink shadow-pop sm:p-6" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-start justify-between gap-4">
           <h2 id="share-h" className="font-display text-[36px] font-extrabold leading-none">Share {city}</h2>
           <button type="button" onClick={onClose} aria-label="Close" className="flex h-11 w-11 items-center justify-center rounded-full border border-line">
@@ -46,41 +179,75 @@ export default function ShareTripModal({ trip, onClose, onChanged }) {
           </button>
         </div>
 
-        {!user ? (
-          <>
-            <p className="mt-4 text-ink-muted">Log in to share trips with friends and the community.</p>
-            <Link href={`/login?next=${encodeURIComponent(window.location.pathname)}`} className={`${btnPrimary} mt-5`}>Log in</Link>
-          </>
-        ) : done && visibility !== "private" ? (
-          <div className="mt-4 space-y-3" role="status">
-            <p>Saved. {visibility === "public" ? "Anyone" : "People who follow you"} can open this trip{post.trim() ? ", and your post is in Community" : ""}.</p>
-            <Link href={`/community/trip/${done}`} className={btnPrimary}>See the shared page</Link>
-          </div>
-        ) : done ? (
-          <p className="mt-4" role="status">Saved. Only you can see this trip.</p>
-        ) : (
-          <form onSubmit={save} className="mt-4 space-y-4">
-            <fieldset>
-              <legend className={label}>Who can see this trip</legend>
-              <div className="mt-2 space-y-2">
-                {VISIBILITY.map(([value, text]) => (
-                  <label key={value} className={`flex cursor-pointer items-center gap-3 rounded-md border px-4 py-3 ${visibility === value ? "border-marigold bg-marigold-tint" : "border-line"}`}>
-                    <input type="radio" name="vis" value={value} checked={visibility === value} onChange={() => setVisibility(value)} className="h-5 w-5 accent-[var(--lagoon)]" />
-                    <span className="font-semibold">{text}</span>
-                  </label>
-                ))}
+        <ViewLinks trip={trip} />
+
+        <section aria-labelledby="invite-h" className="border-t border-line pt-5">
+          <h3 id="invite-h" className="text-lg font-bold">Plan it together</h3>
+          {user ? (
+            <p className="mt-1 text-ink-muted">
+              Invite people who can suggest changes or edit the plan with you.{" "}
+              <Link href={tripPath(trip, "travelers")} className="font-semibold text-link" onClick={onClose}>
+                Invite people
+              </Link>
+            </p>
+          ) : (
+            <p className="mt-1 text-ink-muted">
+              <Link href={`/login?next=${encodeURIComponent(tripPath(trip, "travelers"))}`} className="font-semibold text-link">
+                Log in
+              </Link>{" "}
+              to invite people who can suggest changes or edit, and to share with the community.
+            </p>
+          )}
+        </section>
+
+        {user && (
+          <section aria-labelledby="vis-h" className="border-t border-line pt-5">
+            <h3 id="vis-h" className="text-lg font-bold">Who can find it</h3>
+            {done && visibility !== "private" ? (
+              <div className="mt-2 space-y-3" role="status">
+                <p>
+                  Saved. {visibility === "public" ? "Anyone" : "People who follow you"} can find this trip{post.trim() ? ", and your post is in Community" : ""}.
+                </p>
+                <Link href={`/community/trip/${done}`} className={btnPrimary}>
+                  See the shared page
+                </Link>
               </div>
-              <p className="mt-2 text-sm text-ink-muted">Others see the plan and starting points, not your bookings, budget or notes.</p>
-            </fieldset>
-            {visibility !== "private" && (
-              <div className="flex flex-col gap-1.5">
-                <label htmlFor="share-post" className={label}>Also post it to Community (optional)</label>
-                <textarea id="share-post" rows={3} value={post} onChange={(e) => setPost(e.target.value)} maxLength={4000} placeholder="What would you tell a friend going there?" className={input} />
-              </div>
+            ) : done ? (
+              <p className="mt-2" role="status">
+                Saved. Only you and people you invite can see this trip.
+              </p>
+            ) : (
+              <form onSubmit={save} className="mt-2 space-y-4">
+                <fieldset>
+                  <legend className="sr-only">Who can find this trip</legend>
+                  <div className="space-y-2">
+                    {VISIBILITY.map(([value, text]) => (
+                      <label key={value} className={`flex cursor-pointer items-center gap-3 rounded-md border px-4 py-3 ${visibility === value ? "border-marigold bg-marigold-tint" : "border-line"}`}>
+                        <input type="radio" name="vis" value={value} checked={visibility === value} onChange={() => setVisibility(value)} className="h-5 w-5 accent-[var(--lagoon)]" />
+                        <span className="font-semibold">{text}</span>
+                      </label>
+                    ))}
+                  </div>
+                </fieldset>
+                {visibility !== "private" && (
+                  <div className="flex flex-col gap-1.5">
+                    <label htmlFor="share-post" className={label}>
+                      Also post it to Community (optional)
+                    </label>
+                    <textarea id="share-post" rows={3} value={post} onChange={(e) => setPost(e.target.value)} maxLength={4000} placeholder="What would you tell a friend going there?" className={input} />
+                  </div>
+                )}
+                {error && (
+                  <p role="alert" className="font-semibold text-danger">
+                    {error}
+                  </p>
+                )}
+                <button type="submit" disabled={busy} className={`${btnPrimary} w-full`}>
+                  {busy ? "Saving…" : "Save"}
+                </button>
+              </form>
             )}
-            {error && <p role="alert" className="font-semibold text-danger">{error}</p>}
-            <button type="submit" disabled={busy} className={`${btnPrimary} w-full`}>{busy ? "Saving…" : "Save"}</button>
-          </form>
+          </section>
         )}
       </div>
     </div>

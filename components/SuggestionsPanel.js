@@ -49,7 +49,7 @@ function describe(s, stops, dayOf) {
       return `Take ${stopName} off${stop ? ` Day ${stop.day}` : " the plan"}`;
     case "edit_stop": {
       const c = s.payload?.changes ?? {};
-      const what = [c.name && `rename it ${c.name}`, c.timeBlock && `move it to the ${c.timeBlock.toLowerCase()}`, c.fixedTime && `set it for ${c.fixedTime}`, c.note && "add a note"].filter(Boolean);
+      const what = [c.name && `rename it ${c.name}`, c.timeBlock && `move it to the ${c.timeBlock.toLowerCase()}`, c.fixedTime != null && `set it for ${typeof c.fixedTime === "number" ? new Date(2000, 0, 1, Math.floor(c.fixedTime / 60), c.fixedTime % 60).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : c.fixedTime}`, c.note && `note: "${c.note}"`].filter(Boolean);
       return `Change ${stopName}${what.length ? `: ${what.join(", ")}` : ""}`;
     }
     default:
@@ -70,6 +70,7 @@ export default function SuggestionsPanel({ trip, days, currentKey, saved = [], m
   const [error, setError] = useState(null);
   const [comment, setComment] = useState("");
   const [removeId, setRemoveId] = useState("");
+  const [edit, setEdit] = useState({ stopId: "", timeBlock: "", fixedTime: "", note: "" });
   const [sent, setSent] = useState(null);
 
   const load = useCallback(async () => {
@@ -140,6 +141,26 @@ export default function SuggestionsPanel({ trip, days, currentKey, saved = [], m
     });
   };
 
+  const sendEdit = (e) => {
+    e.preventDefault();
+    const stop = saved.find((s) => s.id === edit.stopId);
+    const itemId = stop && stopIdFor(trip, currentKey, stop);
+    if (!itemId) return setError("That stop hasn't saved to the trip yet. Try again in a moment.");
+    const changes = {};
+    if (edit.timeBlock) changes.timeBlock = edit.timeBlock;
+    if (edit.fixedTime) {
+      const [h, m] = edit.fixedTime.split(":").map(Number);
+      changes.fixedTime = h * 60 + m;
+    }
+    if (edit.note.trim()) changes.note = edit.note.trim();
+    if (!Object.keys(changes).length) return setError("Pick a new time of day, a time, or write a note.");
+    act("edit", async () => {
+      await suggest(supabase, tripId, { kind: "edit_stop", itemId, changes });
+      setEdit({ stopId: "", timeBlock: "", fixedTime: "", note: "" });
+      setSent(`Suggested a change to ${stop.name}.`);
+    });
+  };
+
   return (
     <section aria-labelledby="sugg-h" className="rounded-md border border-line bg-surface p-[22px] print:hidden">
       <h2 id="sugg-h" className="flex items-center gap-2 text-lg font-bold">
@@ -171,7 +192,12 @@ export default function SuggestionsPanel({ trip, days, currentKey, saved = [], m
                         Accept
                       </button>
                     )}
-                    <button type="button" disabled={busy === s.id} onClick={() => act(s.id, () => decideSuggestion(supabase, s.id, false))} className={`${btnOutline} min-h-10 px-4 py-1.5 text-sm`}>
+                    <button
+                      type="button"
+                      disabled={busy === s.id}
+                      onClick={() => act(s.id, () => decideSuggestion(supabase, s.id, s.kind === "comment"))}
+                      className={`${btnOutline} min-h-10 px-4 py-1.5 text-sm`}
+                    >
                       {s.kind === "comment" ? "Mark as read" : "Decline"}
                     </button>
                   </>
@@ -205,6 +231,47 @@ export default function SuggestionsPanel({ trip, days, currentKey, saved = [], m
                   Suggest
                 </button>
               </div>
+            </form>
+          )}
+          {saved.length > 0 && (
+            <form onSubmit={sendEdit} className="space-y-2 rounded-md bg-paper p-4">
+              <label htmlFor="sugg-edit" className="text-sm font-semibold">Suggest a change to a stop</label>
+              <select id="sugg-edit" value={edit.stopId} onChange={(e) => setEdit({ ...edit, stopId: e.target.value })} className={input}>
+                <option value="">Pick a stop…</option>
+                {saved.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+              {edit.stopId && (
+                <>
+                  <div className="flex flex-wrap gap-2">
+                    <label className="flex flex-[1_1_160px] flex-col gap-1 text-sm font-semibold">
+                      Time of day
+                      <select value={edit.timeBlock} onChange={(e) => setEdit({ ...edit, timeBlock: e.target.value })} className={`${input} font-normal`}>
+                        <option value="">No change</option>
+                        {["Morning", "Afternoon", "Evening"].map((b) => (
+                          <option key={b} value={b}>
+                            {b}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="flex flex-[1_1_140px] flex-col gap-1 text-sm font-semibold">
+                      Set time
+                      <input type="time" value={edit.fixedTime} onChange={(e) => setEdit({ ...edit, fixedTime: e.target.value })} className={`${input} font-normal`} />
+                    </label>
+                  </div>
+                  <label className="flex flex-col gap-1 text-sm font-semibold">
+                    Note on the stop
+                    <input value={edit.note} onChange={(e) => setEdit({ ...edit, note: e.target.value })} maxLength={500} placeholder="e.g. Book the 2pm tour" className={`${input} font-normal`} />
+                  </label>
+                  <button type="submit" disabled={busy === "edit"} className={btnOutline}>
+                    Suggest this change
+                  </button>
+                </>
+              )}
             </form>
           )}
           <form onSubmit={sendComment} className="flex flex-col gap-1.5">
