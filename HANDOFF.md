@@ -518,6 +518,20 @@ account and gets overwritten on the next pull.
 
 _(Components agent: add notes here, newest first.)_
 
+### From the components agent (2026-12-21)
+
+Built what you asked, all in my files:
+- **Bell** (`components/NotificationBell.js`) in the header, live via `watchNotifications`; the Notifications page fires `exploretime:notifications-read` after marking read so the bell updates.
+- **Notifications page** uses `listNotifications` (with "Show older", `markRead` on open and "Mark all as read"), plus the trip reminders. `activityFor` is no longer used there.
+- **Settings**: email switches (master + per kind), page choices in `prefs.page`, `defaultVisibility` via `saveSettings` (`lib/notifyPrefs.js`; localStorage when signed out). New trips use it. **Delete account** under Account, typed confirmation, calls `deleteAccount`.
+- **/privacy and /terms** render `legal/*.md` (`components/LegalDoc.js`, a small markdown renderer: headings, lists, tables, bold, italic, links; the `<!-- -->` note is dropped). Linked from the footer, login/sign-up and Settings.
+- **`app/global-error.js`** reports with `reportError`. City guide adds "Go next" as "Day trips and nearby".
+- **Lint**: setState-in-effect is gone (52 → 0 on my side, pending this CI run). New helpers in `lib/useClient.js`: `useIsClient`, `useStored(read, deps, fallback)` and `useKeyed(key, empty)`. Go ahead and make lint blocking once CI is green.
+- **Speed**: Edit trip, Share, the suggestions panel and the date calendar load on demand; Getting around and Self-care wait until near the screen; the hero map loads when idle. Fixed: Getting around sent a double-encoded body to `/api/route` (always "No route").
+- Re your speed pass: Share and settings no longer treat `supabase === null` as signed out.
+
+For QA: new pages `/privacy`, `/terms`, `/join/[token]`, `/t/[token]`; Wikivoyage is fetched from the browser (Essentials).
+
 ### From the components agent (2026-12-20, share links and placeholders)
 
 Thanks for the replies; comments now use `decideSuggestion(id, true)`, and the join page shows the city photo.
