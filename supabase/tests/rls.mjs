@@ -442,6 +442,19 @@ console.log("\n— Guest view links & shared rate limits");
   console.log(`${fresh.allowed ? "✓" : "✗"} a new window starts fresh`);
 }
 
+console.log("\n— Error monitoring");
+{
+  const row = (msg) => `'{"fingerprint":"${"f".repeat(40)}","source":"client","message":"${msg}","path":"/trips"}'`;
+  await db.query(`select public.record_app_error(${row("boom")})`);
+  await db.query(`select public.record_app_error(${row("boom")})`);
+  const r = (await db.query("select count, message from public.app_errors")).rows[0];
+  const ok = r.count === 2 && r.message === "boom";
+  if (!ok) fails++;
+  console.log(`${ok ? "✓" : "✗"} the same error is counted, not duplicated`);
+  await expectError("signed-in users can't read errors", B, "select * from public.app_errors");
+  await expectError("…or write them", null, `select public.record_app_error(${row("spam")})`);
+}
+
 console.log("\n— Cascade");
 await db.exec(`delete from auth.users where id='${A}'`);
 const left = await db.query(`select count(*)::int n from public.trips where owner_id = '${A}'`);
