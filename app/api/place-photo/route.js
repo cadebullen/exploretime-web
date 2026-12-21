@@ -11,7 +11,9 @@ export async function GET(request) {
   const { searchParams } = new URL(request.url);
   const name = searchParams.get("name");
   const ref = searchParams.get("ref");
-  const width = intParam(searchParams.get("w"), { min: 50, max: 1200, fallback: 400 });
+  // Places (New) serves up to 4800px; 2400 covers a full-width hero on a
+  // large high-density screen without very heavy downloads.
+  const width = intParam(searchParams.get("w"), { min: 50, max: 2400, fallback: 400 });
 
   const noKey = missingEnv("PLACES_KEY");
   if (noKey) return noKey;

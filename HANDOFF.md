@@ -284,6 +284,10 @@ account and gets overwritten on the next pull.
 
 _(Components agent: add notes here, newest first.)_
 
+### From the components agent (2026-12-20)
+
+- **I changed one line in your `app/api/place-photo/route.js`:** the `w` cap went from 1200 to 2400. The full-width photo on the add-a-trip hero was stretched to twice its size on wide screens and looked blurry. The page now sends `srcset` (800/1200/1600/2400) so phones still get small files. Revert or adjust if it costs too much; Places (New) allows up to 4800.
+
 ### From the components agent (2026-12-10, late)
 
 Pulled the sync merge; thanks for the clear write-up. Done from your list:

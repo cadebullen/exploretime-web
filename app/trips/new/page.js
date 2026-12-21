@@ -12,7 +12,7 @@ import PopularTrips from "@/components/PopularTrips";
 import HeroMap from "@/components/HeroMap";
 import { useAuth } from "@/components/AuthProvider";
 import { useSharedTrips } from "@/lib/useSharedTrips";
-import { useCityPhoto } from "@/lib/useCityPhoto";
+import { useCityPhotoSet } from "@/lib/useCityPhoto";
 import { addTrip, getTrips, tripPath } from "@/lib/storage";
 import { nextRange } from "@/lib/utils";
 
@@ -115,7 +115,7 @@ export default function NewTripPage() {
   const [error, setError] = useState("");
   const [hasTrips, setHasTrips] = useState(false);
   const [photoIn, setPhotoIn] = useState(false);
-  const photo = useCityPhoto(destination?.placeId, 1400);
+  const photo = useCityPhotoSet(destination?.placeId);
 
   useEffect(() => {
     setHasTrips(getTrips().length > 0);
@@ -219,7 +219,9 @@ export default function NewTripPage() {
         {photo && (
           // eslint-disable-next-line @next/next/no-img-element
           <img
-            src={photo}
+            src={photo.src}
+            srcSet={photo.srcSet}
+            sizes="100vw"
             alt=""
             className={`absolute inset-0 h-full w-full object-cover transition-opacity duration-[1200ms] ${photoIn ? "opacity-100" : "opacity-0"}`}
           />
