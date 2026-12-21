@@ -1,5 +1,6 @@
 "use client";
 
+import WhenVisible from "@/components/WhenVisible";
 import { useStored } from "@/lib/useClient";
 import { cachedJson, TTL } from "@/lib/apiCache";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -448,7 +449,13 @@ export default function DayPlanner({
               {mapVisible ? "Hide map" : "Show map"}
             </button>
           </div>
-          {mapVisible && <div className="h-[22rem] 2xl:h-[26rem] [&>div]:rounded-md">{map}</div>}
+          {mapVisible && (
+            <div className="h-[22rem] 2xl:h-[26rem] [&>div]:rounded-md">
+              <WhenVisible minHeight="100%" margin="200px">
+                {map}
+              </WhenVisible>
+            </div>
+          )}
         </div>
       )}
 

@@ -123,6 +123,16 @@ export default function HomePage() {
   const { configured, loading: authLoading, user } = useAuth();
   const [waitingForAccount, setWaitingForAccount] = useState(false);
 
+  // Get each trip's day page ready in the background once this page is idle,
+  // so opening a trip is quick.
+  useEffect(() => {
+    if (!trips.length) return;
+    const idle = window.requestIdleCallback ?? ((fn) => setTimeout(fn, 1000));
+    const cancel = window.cancelIdleCallback ?? clearTimeout;
+    const h = idle(() => trips.slice(0, 8).forEach((t) => router.prefetch(dayPath(t, 1))));
+    return () => cancel(h);
+  }, [trips, router]);
+
   // Shows the trips in this browser. With none here and someone signed in,
   // waits for their trips to come down from the account before sending them
   // to add a trip.

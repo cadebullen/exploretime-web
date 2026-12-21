@@ -161,8 +161,24 @@ export default function DayDetailsPage() {
 
   // Real places for the day's city, based on the chosen interests.
   const interestsKey = (profile?.interests ?? []).join(",");
+  // Ideas are the slowest thing on the page. With stops already planned
+  // they're further down, so load them as the reader gets near them;
+  // with an empty day they're what you need first.
+  const [ideasNear, setIdeasNear] = useState(false);
+  const wantIdeas = ideasNear || saved.length === 0;
+  useEffect(() => {
+    if (wantIdeas) return;
+    const el = document.getElementById("ideas-h");
+    if (!el || typeof IntersectionObserver === "undefined") {
+      const t = setTimeout(() => setIdeasNear(true), 0);
+      return () => clearTimeout(t);
+    }
+    const io = new IntersectionObserver((entries) => entries.some((e) => e.isIntersecting) && setIdeasNear(true), { rootMargin: "800px" });
+    io.observe(el);
+    return () => io.disconnect();
+  });
   const placesQuery =
-    trip && profile ? new URLSearchParams({ city: here.name, interests: interestsKey, ...(here.placeId ? { placeId: here.placeId } : {}) }).toString() : null;
+    wantIdeas && trip && profile && (canEdit(trip) || roleOf(trip) === "suggester") ? new URLSearchParams({ city: here.name, interests: interestsKey, ...(here.placeId ? { placeId: here.placeId } : {}) }).toString() : null;
   const [placesResult, setPlacesFor] = useKeyed(placesQuery, null); // { places } | { error }
   const places = placesResult?.places ?? [];
   const placesLoading = Boolean(placesQuery) && !placesResult;

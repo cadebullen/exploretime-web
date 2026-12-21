@@ -17,10 +17,10 @@ const display = Big_Shoulders({
   fallback: ["Arial Narrow", "system-ui", "sans-serif"],
 });
 
+// Figtree is a variable font: one file covers every weight.
 const sans = Figtree({
   variable: "--font-figtree",
   subsets: ["latin"],
-  weight: ["400", "500", "600", "700"],
 });
 
 export const metadata = {
