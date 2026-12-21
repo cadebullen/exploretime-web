@@ -442,6 +442,63 @@ console.log("\n— Guest view links & shared rate limits");
   console.log(`${fresh.allowed ? "✓" : "✗"} a new window starts fresh`);
 }
 
+console.log("\n— Notifications, settings, reports");
+{
+  const D = "00000000-0000-0000-0000-00000000000d";
+  const check = (label, ok) => { if (!ok) fails++; console.log(`${ok ? "✓" : "✗"} ${label}`); };
+  const kinds = async (who) => (await as(who, "select kind, actor_id, data from public.notifications")).rows;
+  const bN = await kinds(B), cN = await kinds(C), dN = await kinds(D), aN = await kinds(A);
+  check("owner hears when people join their trip", bN.filter((n) => n.kind === "member_joined").length >= 3);
+  check("…and when someone suggests", bN.some((n) => n.kind === "suggestion" && n.actor_id === D && n.data.trip));
+  check("editors hear about suggestions too", cN.some((n) => n.kind === "suggestion"));
+  check("authors hear back when a suggestion is decided", dN.some((n) => n.kind === "suggestion_decided" && typeof n.data.accepted === "boolean"));
+  const handled = (await as(C, "select data->>'suggestion_id' s, read_at from public.notifications where kind='suggestion'")).rows;
+  const decidedIds = (await db.query("select id::text from public.trip_suggestions where status <> 'pending'")).rows.map((r) => r.id);
+  check("a handled suggestion is marked read for every editor", handled.filter((n) => decidedIds.includes(n.s)).every((n) => n.read_at));
+  const sid = (await as(C, `insert into public.trip_suggestions (trip_id, kind, message) select trip_id, 'comment', 'oops' from public.trip_members where user_id='${C}' limit 1 returning id`)).rows[0].id;
+  check("…the owner was told", (await db.query(`select 1 from public.notifications where data->>'suggestion_id'='${sid}'`)).rows.length > 0);
+  await as(C, `delete from public.trip_suggestions where id='${sid}'`);
+  check("a withdrawn suggestion takes its notifications with it", (await db.query(`select 1 from public.notifications where data->>'suggestion_id'='${sid}'`)).rows.length === 0);
+  check("nobody is notified about their own suggestion", !dN.some((n) => n.kind === "suggestion"));
+  check("follows notify the person followed", aN.some((n) => n.kind === "follow" && n.actor_id === B));
+  await expectRows("you only see your own", A, `select id from public.notifications where user_id <> '${A}'`, 0);
+  await expectError("users can't create notifications", A, `insert into public.notifications (user_id, kind) values ('${B}', 'follow')`);
+  await expectError("…or call the internal helper", A, `select public.notify('${B}', '${A}', 'follow')`);
+  await expectRows("mark yours read", A, `update public.notifications set read_at = now() where user_id = '${A}'`, aN.length);
+  await expectError("…but can't rewrite them", A, `update public.notifications set kind = 'like'`);
+  await expectRows("can't mark someone else's read", A, `update public.notifications set read_at = now() where user_id = '${B}'`, 0);
+  // Unfollow + follow again within a day: one notification, not two.
+  await as(B, `delete from public.follows where follower_id='${B}' and followee_id='${A}'`);
+  await as(B, `insert into public.follows (follower_id, followee_id) values ('${B}','${A}')`);
+  check("repeat follows don't pile up", (await kinds(A)).filter((n) => n.kind === "follow").length === 1);
+
+  await expectRows("save your settings", B, `insert into public.user_settings (email, prefs) values ('{"member_joined": false}', '{"tripSoon": false}') returning user_id`, 1);
+  await expectError("…not someone else's", C, `insert into public.user_settings (user_id) values ('${B}')`);
+  await expectRows("settings are private", C, `select * from public.user_settings`, 0);
+  const w = (await db.query(`select public.wants_email('{}', 'comment') a, public.wants_email('{}', 'like') b,
+    public.wants_email('{"enabled": false}', 'comment') c, public.wants_email('{"like": true}', 'like') d`)).rows[0];
+  check("email defaults: comments on, likes off, master switch wins", w.a && !w.b && !w.c && w.d);
+
+  await expectError("users can't claim emails", B, "select * from public.claim_notification_emails()");
+  const claimed = (await db.query("select * from public.claim_notification_emails(500)")).rows;
+  check("the server gets due emails with the address", claimed.length > 0 && claimed.every((r) => r.email?.includes("@")));
+  check("…respecting each person's email settings", !claimed.some((r) => r.user_id === B && r.kind === "member_joined"));
+  check("…and skipping ones already read in the app", !claimed.some((r) => r.user_id === A));
+  check("each email goes out once", (await db.query("select * from public.claim_notification_emails(500)")).rows.length === 0);
+  await db.query("select public.release_notification_emails($1)", [[claimed[0].id]]);
+  check("a failed send can be retried", (await db.query("select id from public.claim_notification_emails(500)")).rows.length === 1);
+
+  const post = (await as(C, `insert into public.posts (body) values ('Great trip') returning id`)).rows[0].id;
+  await expectRows("report a post", B, `insert into public.reports (target_type, target_id, reason) values ('post', '${post}', 'spam')`, 1);
+  await expectError("…once", B, `insert into public.reports (target_type, target_id, reason) values ('post', '${post}', 'spam')`);
+  await expectError("users can't run the clean-up", B, "select public.purge_old_data()");
+  await db.exec(`update public.notifications set created_at = now() - interval '13 months' where user_id='${A}'`);
+  const purged = (await db.query("select public.purge_old_data() r")).rows[0].r;
+  check("the clean-up removes year-old notifications", purged.notifications > 0 && (await db.query(`select 1 from public.notifications where user_id='${A}'`)).rows.length === 0);
+  await expectError("reports aren't readable by users", B, "select * from public.reports");
+  await expectError("…and can't be filed as someone else", B, `insert into public.reports (reporter_id, target_type, target_id, reason) values ('${C}', 'post', '${post}', 'spam')`);
+}
+
 console.log("\n— Error monitoring");
 {
   const row = (msg) => `'{"fingerprint":"${"f".repeat(40)}","source":"client","message":"${msg}","path":"/trips"}'`;
