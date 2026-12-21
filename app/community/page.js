@@ -110,25 +110,30 @@ export default function CommunityPage() {
   const [composing, setComposing] = useState(false);
 
   const load = useCallback(
-    async (before = null) => {
-      if (!supabase) return;
+    (before = null) => {
+      if (!supabase) return Promise.resolve();
       const key = filterKey;
       const put = (fn) => setFeedState((st) => ({ key, posts: fn(st.key === key ? st.posts : null) }));
-      try {
-        let authorIds = null;
-        if (scope === "following" && user) {
-          const { data } = await supabase.from("follows").select("followee_id").eq("follower_id", user.id);
-          authorIds = (data ?? []).map((f) => f.followee_id);
-        }
-        const page = await feed(supabase, { tag, destination: query || null, authorIds, before, limit: PAGE });
-        put((list) => (before ? [...(list ?? []), ...page] : page));
-        setMore(page.length === PAGE);
-        setError(null);
-      } catch (err) {
-        console.error("[Feed]", err?.message);
-        setError("Couldn't load posts. Try again in a moment.");
-        put((list) => list ?? []);
-      }
+      const authors =
+        scope === "following" && user
+          ? supabase
+              .from("follows")
+              .select("followee_id")
+              .eq("follower_id", user.id)
+              .then(({ data }) => (data ?? []).map((f) => f.followee_id))
+          : Promise.resolve(null);
+      return authors
+        .then((authorIds) => feed(supabase, { tag, destination: query || null, authorIds, before, limit: PAGE }))
+        .then((page) => {
+          put((list) => (before ? [...(list ?? []), ...page] : page));
+          setMore(page.length === PAGE);
+          setError(null);
+        })
+        .catch((err) => {
+          console.error("[Feed]", err?.message);
+          setError("Couldn't load posts. Try again in a moment.");
+          put((list) => list ?? []);
+        });
     },
     [supabase, tag, scope, query, user, filterKey],
   );

@@ -152,7 +152,6 @@ export default function HomePage() {
     };
     window.addEventListener(SYNC_EVENT, onSync);
     return () => window.removeEventListener(SYNC_EVENT, onSync);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [router, configured, authLoading, user]);
 
   const selectTrip = (t) => {

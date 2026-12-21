@@ -98,15 +98,15 @@ export default function NotificationsPage() {
     };
   }, [supabase, user]);
 
-  const load = useCallback(async () => {
-    if (!supabase || !user) return;
-    try {
-      const rows = await listNotifications(supabase, { limit: PAGE });
-      setList(rows);
-      setMore(rows.length === PAGE);
-    } catch {
-      setList([]);
-    }
+  const load = useCallback(() => {
+    if (!supabase || !user) return Promise.resolve();
+    return listNotifications(supabase, { limit: PAGE }).then(
+      (rows) => {
+        setList(rows);
+        setMore(rows.length === PAGE);
+      },
+      () => setList([]),
+    );
   }, [supabase, user]);
 
   useEffect(() => {

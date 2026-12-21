@@ -40,7 +40,9 @@ function CopyField({ url }) {
 // snapshot link per trip, refreshed by sharing again.
 function ViewLinks({ trip }) {
   const { user, supabase } = useAuth();
-  const signedIn = Boolean(user && supabase);
+  // Signed in, but the account library may still be loading for a moment.
+  const signedIn = Boolean(user);
+  const ready = !signedIn || Boolean(supabase);
   const [loadedLinks, setLinks] = useState([]); // signed in
   const [guest, setGuest] = useStored(() => getGuestShare(trip.id), [trip.id], null); // signed out
   const [busy, setBusy] = useState(false);
@@ -53,12 +55,12 @@ function ViewLinks({ trip }) {
       setGuest(getGuestShare(trip.id));
       return Promise.resolve();
     }
-    if (!tripId) return Promise.resolve();
+    if (!tripId || !supabase) return Promise.resolve();
     return listShareLinks(supabase, tripId).then(setLinks, () => setLinks([]));
   }, [signedIn, supabase, tripId, trip.id, setGuest]);
 
   useEffect(() => {
-    if (signedIn && tripId) listShareLinks(supabase, tripId).then(setLinks, () => setLinks([]));
+    if (signedIn && tripId && supabase) listShareLinks(supabase, tripId).then(setLinks, () => setLinks([]));
   }, [signedIn, supabase, tripId]);
 
   const run = async (fn) => {
@@ -98,7 +100,7 @@ function ViewLinks({ trip }) {
               </p>
             </div>
           ))}
-          <button type="button" disabled={busy} onClick={make} className={links.length ? btnOutline : btnPrimary}>
+          <button type="button" disabled={busy || !ready} onClick={make} className={links.length ? btnOutline : btnPrimary}>
             {busy ? "Making a link…" : links.length ? "Make another link" : "Make a link"}
           </button>
         </>

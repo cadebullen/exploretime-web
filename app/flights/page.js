@@ -147,7 +147,6 @@ export default function FlightsPage() {
   }
   useEffect(() => {
     if (startTrip) lookupCity(startTrip);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [startTrip]);
 
   const saveFlights = (t, list) => {

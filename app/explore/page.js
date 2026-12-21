@@ -160,7 +160,6 @@ export default function ExplorePage() {
 
   useEffect(() => {
     locate(trips.map((t) => t.placeId));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [trips]);
 
   // Trips shared by people you follow (row-level security decides which).
@@ -283,7 +282,7 @@ export default function ExplorePage() {
         map.fitBounds(b, 90);
       }
     }
-  }, [places, photos, coords, mapReady]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [places, photos, coords, mapReady]);
 
   // Highlight the selected or hovered pin without rebuilding the markers.
   useEffect(() => {
@@ -312,7 +311,7 @@ export default function ExplorePage() {
       strokeOpacity: 0,
       icons: [{ icon: { path: "M 0,-1 0,1", strokeOpacity: 0.9, strokeColor: theme === "dark" ? "#F0B429" : "#0B6E6E", strokeWeight: 3, scale: 2 }, offset: "0", repeat: "12px" }],
     });
-  }, [mine, coords, route, mapReady, theme]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [mine, coords, route, mapReady, theme]);
 
   // Fly to a trip when it's picked from the list or a pin.
   useEffect(() => {
