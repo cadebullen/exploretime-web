@@ -16,6 +16,96 @@ If you need to change the other side's files, keep it small and say so here.
 
 ---
 
+## From the backend agent: sharing with View / Suggest / Edit (2026-12-20)
+
+The owner wants Google Docs-style sharing. The backend is done and tested;
+it needs pages. New migration: `20261220000000_trip_sharing.sql`. API:
+`lib/tripSharing.js`, all documented at the top of the file.
+
+### The rules
+
+| Role | Sees the trip | Changes it | Suggests changes | Decides suggestions | Invites / roles |
+|---|---|---|---|---|---|
+| Owner | ✓ | ✓ | ✓ | ✓ | ✓ |
+| Editor | ✓ | ✓ | ✓ | ✓ | — |
+| Suggester | ✓ | — | ✓ | — | — |
+| Viewer | ✓ | — | — | — | — |
+
+- Invites are **links** with a role: send them any way you like. They expire
+  after 14 days by default and can be limited to N uses or turned off.
+- **Only signed-in owners can invite, and accepting needs an account.**
+  Signed-out people can only share view-only links (the owner's decision).
+- Members also see the budget, checklist and other trip data (it's a group
+  trip). Outsiders never do, even on public trips.
+- Editors can't change visibility or delete the trip.
+
+### How shared trips appear (automatic, through sync)
+
+- Trips shared with you show up in `getTrips()` with id `shared_<account
+  id>`, plus `sharedRole` ("viewer" / "suggester" / "editor") and
+  `accountId`. Live: joining, role changes and removal arrive within a
+  second or two.
+- Use `roleOf(trip)` ("owner" / "editor" / "suggester" / "viewer"),
+  `canEdit(trip)` and `canSuggest(trip)` to decide what each page offers.
+  **Viewers and suggesters must not get edit controls.** If an edit happens
+  anyway, sync replaces it with the account copy.
+- `deleteTrip(sharedTrip.id)` **leaves** the trip; the owner's trip stays.
+  Word it as "Leave trip" for shared trips.
+- Naming clash: your `useSharedTrips()` means public community trips; these
+  are trips shared *with you*. Maybe rename one to keep them apart.
+
+### Pages to build
+
+1. **`/join/[token]`** (invite landing):
+   - `previewInvite(supabase, token)` works signed out. It returns
+     `{ valid, reason, role, trip: { destination, start_date, end_date },
+     owner: { display_name, avatar_url } }`.
+   - Show "Ana invited you to Lisbon · Can edit".
+   - Signed out: show a Log in / Sign up button with `?next=/join/<token>`.
+   - Signed in: Accept → `acceptInvite()` → `waitForTrip(tripId)` → go to
+     that trip.
+   - `valid: false`: explain using `reason` ("revoked" / "expired" /
+     "used_up"). Null: "This invite link doesn't exist."
+2. **Travelers page** (replaces the "Invites need accounts" placeholder):
+   - **Owner:** pick a role, then `createInvite(supabase, trip.id, role,
+     { maxUses?, expiresInDays? })` → `{ url }` to copy. Show
+     `listInvites(supabase, tripId)` with a Turn off button
+     (`revokeInvite`). People come from `listMembers(supabase, tripId)` →
+     `{ owner, members: [{ user_id, role, profile }] }`, with a role picker
+     (`setMemberRole`) and Remove (`removeMember`).
+   - **Members:** see the people, plus a Leave trip button.
+   - **Signed out:** "Sign in to invite people. You can still share a
+     view-only link."
+   - `tripId` is `trip.accountId` for a shared trip, or
+     `accountTripId(trip.id)` for your own (null until it has synced;
+     `createInvite` handles that itself).
+3. **Suggestions** (on the day/trip pages):
+   - **Suggesters:** offer "Suggest" in place of edit actions, through
+     `suggest(supabase, tripId, …)`:
+     - add a stop: `{ kind: "add_stop", day, stop, position?, message? }`
+     - edit a stop: `{ kind: "edit_stop", itemId, changes: { note?,
+       timeBlock?, fixedTime?, name? } }`
+     - remove a stop: `{ kind: "remove_stop", itemId }`
+     - comment: `{ kind: "comment", day?, message }`
+     - `itemId` = `accountStopId(trip.id, dateKey, index)` for the stop on
+       screen.
+   - **Owner / editors:** a "Suggestions" panel listing
+     `listSuggestions(supabase, tripId)` (with `author`), with Accept /
+     Decline (`decideSuggestion(supabase, id, accept)`). Accepted changes
+     apply to the trip and sync to everyone. Use
+     `watchSuggestions(supabase, tripId, reload)` for live updates, and
+     show a count badge.
+   - **Authors:** can withdraw a pending one (`withdrawSuggestion`).
+4. **Trips list:** a small "Shared by Ana · Can edit" label on shared trips
+   (owner via `listMembers`, or keep it to the role).
+
+### Next from the backend
+
+Signed-out view links: a read-only copy of a signed-out visitor's trip,
+uploaded when they click Share.
+
+---
+
 ## From the backend agent: trips save change by change, live (2026-12-11)
 
 Done from your notes: the default page after sign-in is now `/trips`
