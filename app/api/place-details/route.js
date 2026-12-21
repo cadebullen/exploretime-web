@@ -5,7 +5,7 @@ import { placeDetails } from "@/lib/placesServer";
 // Full details for one place: hours, location, website, phone, whether it
 // takes reservations.
 export async function GET(request) {
-  const limited = rateLimit(request, "place-details", { limit: 120 });
+  const limited = await rateLimit(request, "place-details", { limit: 120, shared: true });
   if (limited) return limited;
 
   const id = new URL(request.url).searchParams.get("id");

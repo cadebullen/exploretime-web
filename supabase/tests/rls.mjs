@@ -405,6 +405,42 @@ console.log("\n— Sharing: invites and roles");
   await as(B, `update public.trips set visibility='public' where id='${tid}'`);
 }
 
+console.log("\n— Guest view links & shared rate limits");
+{
+  const tok = "ab".repeat(16);
+  // The server route writes with the secret key; here, as the database owner.
+  await db.exec(`insert into public.guest_shares (token, manage_hash, plan) values ('${tok}', '${"c".repeat(64)}',
+    '{"trip":{"destination":"Porto","start_date":"2027-05-01","end_date":"2027-05-03"},
+      "days":[{"day":"2027-05-01","start_time":600}],
+      "items":[{"day":"2027-05-01","position":1,"name":"Bridge","place":{"name":"Bridge","note":"secret","booked":true}},
+               {"day":"2027-05-01","position":0,"name":"Café","place":{"name":"Café"}}]}')`);
+  const g = (await as(null, `select public.guest_share_by_token('${tok}') g`)).rows[0].g;
+  const ok = g?.guest === true && g.trip.destination === "Porto" && g.items[0].name === "Café" && g.owner === null;
+  if (!ok) fails++;
+  console.log(`${ok ? "✓" : "✗"} anyone with a guest link sees the plan, in order`);
+  const clean = !JSON.stringify(g).includes("secret") && !("booked" in g.items[1].place);
+  if (!clean) fails++;
+  console.log(`${clean ? "✓" : "✗"} notes and bookings stripped on the way out too`);
+  await expectError("nobody reads guest_shares directly", B, "select * from public.guest_shares");
+  await expectError("…or writes it", null, `insert into public.guest_shares (token, manage_hash, plan) values ('${"d".repeat(32)}', '${"e".repeat(64)}', '{}')`);
+  await db.exec(`update public.guest_shares set expires_at = now() - interval '1 second' where token='${tok}'`);
+  const gone = (await as(null, `select public.guest_share_by_token('${tok}') g`)).rows[0].g;
+  if (gone !== null) fails++;
+  console.log(`${gone === null ? "✓" : "✗"} an expired guest link stops working`);
+
+  await expectError("nobody calls hit_rate_limit but the server", B, "select public.hit_rate_limit('x', 1, 60)");
+  await expectError("…not signed out either", null, "select public.hit_rate_limit('x', 1, 60)");
+  const hit = async () => (await db.query("select public.hit_rate_limit('k:1.2.3.4', 2, 60) r")).rows[0].r;
+  const r1 = await hit(), r2 = await hit(), r3 = await hit();
+  const rlOk = r1.allowed && r2.allowed && !r3.allowed && r3.retry_after >= 1;
+  if (!rlOk) fails++;
+  console.log(`${rlOk ? "✓" : "✗"} rate limit counts across calls (${[r1, r2, r3].map((r) => r.allowed).join(", ")})`);
+  await db.exec("update public.rate_limits set reset_at = now() - interval '1 second'");
+  const fresh = await hit();
+  if (!fresh.allowed) fails++;
+  console.log(`${fresh.allowed ? "✓" : "✗"} a new window starts fresh`);
+}
+
 console.log("\n— Cascade");
 await db.exec(`delete from auth.users where id='${A}'`);
 const left = await db.query(`select count(*)::int n from public.trips where owner_id = '${A}'`);

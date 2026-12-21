@@ -16,7 +16,7 @@ function conditionEmoji(code, isDay) {
 }
 
 export async function GET(request) {
-  const limited = rateLimit(request, "weather", { limit: 60 });
+  const limited = await rateLimit(request, "weather", { limit: 60 });
   if (limited) return limited;
 
   const { searchParams } = new URL(request.url);

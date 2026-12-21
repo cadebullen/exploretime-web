@@ -5,7 +5,7 @@ import { searchFlightPlaces } from "@/lib/flightsServer";
 // → { places: [{ type: "city" | "airport", code, name, city, country }] }
 // Airport / city search for the flight form. No API key needed.
 export async function GET(request) {
-  const limited = rateLimit(request, "flight-places", { limit: 120 });
+  const limited = await rateLimit(request, "flight-places", { limit: 120 });
   if (limited) return limited;
 
   const term = new URL(request.url).searchParams.get("term")?.trim() ?? "";

@@ -5,7 +5,7 @@ import { autocompletePlaces, coordsForPlace } from "@/lib/placesServer";
 // → { predictions: [{ id, name, address }] }
 // Any kind of place (hotels, addresses, stations), near the trip's city.
 export async function GET(request) {
-  const limited = rateLimit(request, "place-search", { limit: 120 });
+  const limited = await rateLimit(request, "place-search", { limit: 120, shared: true });
   if (limited) return limited;
 
   const { searchParams } = new URL(request.url);

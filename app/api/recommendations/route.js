@@ -19,7 +19,7 @@ function withSource(place, q) {
 // general searches (top sights, local food, breakfast).
 export async function GET(request) {
   // Each call runs several Google text searches, so keep this one tight.
-  const limited = rateLimit(request, "recommendations", { limit: 15 });
+  const limited = await rateLimit(request, "recommendations", { limit: 15, shared: true });
   if (limited) return limited;
 
   const { searchParams } = new URL(request.url);

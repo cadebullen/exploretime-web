@@ -14,18 +14,18 @@ describe("rateLimit", () => {
 
   it("allows up to the limit, then returns 429 with Retry-After", async () => {
     const r = () => req("/x", {}, "1.2.3.4");
-    expect(rateLimit(r(), "b", { limit: 2 })).toBeNull();
-    expect(rateLimit(r(), "b", { limit: 2 })).toBeNull();
-    const blocked = rateLimit(r(), "b", { limit: 2 });
+    expect(await rateLimit(r(), "b", { limit: 2 })).toBeNull();
+    expect(await rateLimit(r(), "b", { limit: 2 })).toBeNull();
+    const blocked = await rateLimit(r(), "b", { limit: 2 });
     expect(blocked.status).toBe(429);
     expect(Number(blocked.headers.get("Retry-After"))).toBeGreaterThan(0);
   });
 
-  it("counts each IP and bucket separately", () => {
-    expect(rateLimit(req("/x", {}, "a"), "one", { limit: 1 })).toBeNull();
-    expect(rateLimit(req("/x", {}, "b"), "one", { limit: 1 })).toBeNull();
-    expect(rateLimit(req("/x", {}, "a"), "two", { limit: 1 })).toBeNull();
-    expect(rateLimit(req("/x", {}, "a"), "one", { limit: 1 })).not.toBeNull();
+  it("counts each IP and bucket separately", async () => {
+    expect(await rateLimit(req("/x", {}, "a"), "one", { limit: 1 })).toBeNull();
+    expect(await rateLimit(req("/x", {}, "b"), "one", { limit: 1 })).toBeNull();
+    expect(await rateLimit(req("/x", {}, "a"), "two", { limit: 1 })).toBeNull();
+    expect(await rateLimit(req("/x", {}, "a"), "one", { limit: 1 })).not.toBeNull();
   });
 });
 

@@ -30,7 +30,7 @@ function shiftYear(date, years) {
 }
 
 export async function GET(request) {
-  const limited = rateLimit(request, "trip-weather", { limit: 60 });
+  const limited = await rateLimit(request, "trip-weather", { limit: 60 });
   if (limited) return limited;
 
   const { searchParams } = new URL(request.url);

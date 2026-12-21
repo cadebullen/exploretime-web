@@ -4,7 +4,7 @@ const CODE = /^[A-Z]{3}$/;
 
 // GET /api/currency?from=USD&to=EUR → { from, to, rate }
 export async function GET(request) {
-  const limited = rateLimit(request, "currency", { limit: 30 });
+  const limited = await rateLimit(request, "currency", { limit: 30 });
   if (limited) return limited;
 
   const { searchParams } = new URL(request.url);

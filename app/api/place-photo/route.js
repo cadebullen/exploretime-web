@@ -5,7 +5,7 @@ import { intParam, missingEnv, rateLimit } from "@/lib/api";
 
 export async function GET(request) {
   // Pages show many photos at once, so this limit is generous.
-  const limited = rateLimit(request, "place-photo", { limit: 300 });
+  const limited = await rateLimit(request, "place-photo", { limit: 300 });
   if (limited) return limited;
 
   const { searchParams } = new URL(request.url);

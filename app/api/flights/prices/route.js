@@ -17,7 +17,7 @@ const CURRENCY = /^[A-Z]{3}$/;
 //   }
 // Fares are recent cached prices for one adult: show them as "from".
 export async function GET(request) {
-  const limited = rateLimit(request, "flight-prices", { limit: 30 });
+  const limited = await rateLimit(request, "flight-prices", { limit: 30, shared: true });
   if (limited) return limited;
 
   const p = new URL(request.url).searchParams;

@@ -7,7 +7,7 @@ const MAX_IDS = 25;
 // Used for places saved before places carried their coordinates. Ids that
 // can't be found are left out.
 export async function GET(request) {
-  const limited = rateLimit(request, "place-locations", { limit: 60 });
+  const limited = await rateLimit(request, "place-locations", { limit: 60 });
   if (limited) return limited;
 
   const ids = [

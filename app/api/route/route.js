@@ -112,7 +112,7 @@ async function singleLegUncached(from, to, mode, departure) {
 
 export async function POST(request) {
   // Each call can make one Google Routes request per leg.
-  const limited = rateLimit(request, "route", { limit: 30 });
+  const limited = await rateLimit(request, "route", { limit: 30, shared: true });
   if (limited) return limited;
 
   let body;

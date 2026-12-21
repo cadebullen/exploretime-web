@@ -7,7 +7,7 @@ const IATA = /^[A-Z]{3}$/;
 // → { configured, months: [{ month: "2027-01", price, departAt, url }] }
 // Cheapest recent fare found for each month (one adult), for a price chart.
 export async function GET(request) {
-  const limited = rateLimit(request, "flight-months", { limit: 30 });
+  const limited = await rateLimit(request, "flight-months", { limit: 30, shared: true });
   if (limited) return limited;
 
   const p = new URL(request.url).searchParams;

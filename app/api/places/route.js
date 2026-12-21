@@ -4,7 +4,7 @@ import { apiError, missingEnv, rateLimit } from "@/lib/api";
 // City autocomplete (legacy Places Autocomplete, cities only). Used by
 // onboarding and the edit-trip modal.
 export async function GET(request) {
-  const limited = rateLimit(request, "places", { limit: 120 });
+  const limited = await rateLimit(request, "places", { limit: 120 });
   if (limited) return limited;
 
   const input = new URL(request.url).searchParams.get("input")?.trim() ?? "";

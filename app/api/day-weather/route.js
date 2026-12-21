@@ -129,7 +129,7 @@ async function typical(lat, lng, date) {
 }
 
 export async function GET(request) {
-  const limited = rateLimit(request, "day-weather", { limit: 60 });
+  const limited = await rateLimit(request, "day-weather", { limit: 60 });
   if (limited) return limited;
 
   const { searchParams } = new URL(request.url);
