@@ -14,7 +14,8 @@ dashboards, decisions).
 
 | Area | Status | Notes |
 | --- | --- | --- |
-| Existing tests | in progress | |
+| Existing tests (2026-12-21, `a1b2f36`) | pass | Unit 148/148, API 74/74, database rules all pass, browser 13 pass + 1 skipped (budget check runs on desktop only), build OK. |
+| Lint | 52 errors, 8 warnings | Known and not blocking in CI. The backend agent asked components to fix them (HANDOFF, 2026-12-20). Includes 1 in `tests/setup/stubs/react.mjs`. |
 
 ## Open bugs
 
