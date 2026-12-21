@@ -157,7 +157,7 @@ function ImportExport({ trip }) {
 
 export default function ImportExportPage() {
   return (
-    <TripShell section="plan" subtitle="Back up, print and share your plan.">
+    <TripShell gate={false} section="plan" subtitle="Back up, print and share your plan.">
       {({ trip }) => <ImportExport trip={trip} />}
     </TripShell>
   );

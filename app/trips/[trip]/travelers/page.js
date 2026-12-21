@@ -3,16 +3,22 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import TripShell from "@/components/TripShell";
-import { PlaceholderTag } from "@/components/Placeholder";
+import TripPeople from "@/components/TripPeople";
+import { useAuth } from "@/components/AuthProvider";
+import { canEdit } from "@/lib/tripSharing";
 import { getTripData, saveTripData, dayPath, tripPath } from "@/lib/storage";
 import { getTravelers, saveTravelers, initials } from "@/lib/travelers";
 import { allStops } from "@/lib/tripPlan";
 import { btnInk, btnOutline, card, h1, h2, input, label, bookedChip, toBookChip } from "@/lib/ui";
 
-// The design's "Travelers": who's going, adding someone, voting on ideas and
-// who's booking what. Saved per trip in this browser. Sending real invites
-// needs accounts, so that part is a placeholder.
+// The design's "Travelers": who's going, inviting people, voting on ideas
+// and who's booking what. Signed in, people are real accounts invited by
+// link (TripPeople); signed out, they're names kept in this browser.
 function Travelers({ trip }) {
+  const { configured, user } = useAuth();
+  const accounts = configured && user;
+  const editable = canEdit(trip);
+  const [accountPeople, setAccountPeople] = useState([]);
   const [people, setPeople] = useState([]);
   const [ideas, setIdeas] = useState([]);
   const [owners, setOwners] = useState({});
@@ -51,6 +57,10 @@ function Travelers({ trip }) {
   return (
     <div className="flex flex-wrap items-start gap-12">
       <div className="min-w-0 flex-[999_1_560px] space-y-10">
+        {accounts ? (
+          <TripPeople trip={trip} onPeople={setAccountPeople} />
+        ) : (
+          <>
         <section>
           <h1 className={h1}>Who&apos;s going</h1>
           <ul className="mt-5 border-t border-line">
@@ -122,11 +132,22 @@ function Travelers({ trip }) {
           </div>
           <div className="flex flex-wrap items-center gap-3">
             <button type="submit" className={btnInk}>Add to trip</button>
-            <button type="button" disabled className={btnOutline}>Send invite</button>
-            <PlaceholderTag>Invites need accounts, coming later</PlaceholderTag>
+            <p className="text-sm text-ink-muted">
+              {configured ? (
+                <>
+                  <Link href={`/login?next=${encodeURIComponent(tripPath(trip, "travelers"))}`} className="font-semibold text-link">Sign in</Link> to invite people with a link, as viewers, suggesters or editors.
+                </>
+              ) : (
+                "Names are kept in this browser."
+              )}
+            </p>
           </div>
         </form>
 
+          </>
+        )}
+
+        <fieldset disabled={!editable} className="m-0 min-w-0 border-0 p-0">
         <section>
           <h2 className="font-display text-[clamp(32px,4.5vw,40px)] font-extrabold leading-tight">Vote on ideas</h2>
           <p className="text-ink-muted">
@@ -172,9 +193,10 @@ function Travelers({ trip }) {
             </ul>
           )}
         </section>
+        </fieldset>
       </div>
 
-      <aside className="flex min-w-0 flex-[1_1_320px] flex-col gap-5">
+      <fieldset disabled={!editable} className="m-0 flex min-w-0 flex-[1_1_320px] flex-col gap-5 border-0 p-0">
         <div className={card}>
           <h2 className={h2}>Who&apos;s booking what</h2>
           <ul className="mt-2">
@@ -193,7 +215,7 @@ function Travelers({ trip }) {
                   >
                     <option value="">Nobody yet</option>
                     <option value="each">Each person</option>
-                    {people.map((p) => (
+                    {(accounts ? accountPeople : people).map((p) => (
                       <option key={p.id} value={p.id}>{p.name}</option>
                     ))}
                   </select>
@@ -209,19 +231,16 @@ function Travelers({ trip }) {
             See the budget
           </Link>
         </div>
-      </aside>
+      </fieldset>
     </div>
   );
 }
 
 export default function TravelersPage() {
   return (
-    <TripShell
+    <TripShell gate={false}
       section="travelers"
-      subtitle={({ trip }) => {
-        const n = getTravelers(trip).length - 1;
-        return n ? `You and ${n} other${n === 1 ? "" : "s"}.` : "Just you so far.";
-      }}
+      subtitle="Who's coming, ideas to vote on, and who books what."
     >
       {({ trip }) => <Travelers trip={trip} />}
     </TripShell>

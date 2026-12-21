@@ -47,7 +47,7 @@ function Postcard({ trip, owner, index }) {
 }
 
 // Trips other travelers shared, as a row of postcards you scroll sideways.
-// Pass the result of useSharedTrips(); renders nothing until there's one.
+// Pass the result of useCommunityTrips(); renders nothing until there's one.
 export default function PopularTrips({ shared, limit = 8 }) {
   const trips = shared?.trips?.slice(0, limit) ?? [];
   if (!trips.length) return null;

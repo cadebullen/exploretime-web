@@ -1,6 +1,8 @@
 "use client";
 
+import { useEffect } from "react";
 import { useRouter } from "next/navigation";
+import { canEdit } from "@/lib/tripSharing";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import TripStyleWizard from "@/components/TripStyleWizard";
@@ -12,7 +14,12 @@ import { useTripPage, tripDateRange } from "@/lib/useTripPage";
 export default function TripSetupPage() {
   const router = useRouter();
   const data = useTripPage();
-  if (!data) return null;
+  // Trip style is the organizer's call: people it's shared with go to the plan.
+  const readOnly = data && !canEdit(data.trip);
+  useEffect(() => {
+    if (readOnly) router.replace(dayPath(data.trip, 1));
+  }, [readOnly]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (!data || readOnly) return null;
   const { trip, days } = data;
   const city = trip.destination.split(",")[0];
   const open = () => router.push(dayPath(trip, 1));

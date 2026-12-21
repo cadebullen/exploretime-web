@@ -140,7 +140,7 @@ function placesForDay(ranked, dayIndex, refreshes = 0) {
   );
 }
 
-export function PlaceCard({ place, date, isSaved, otherDays = [], onToggle }) {
+export function PlaceCard({ place, date, isSaved, otherDays = [], onToggle, addLabel = "Add", doneLabel = "Added" }) {
   const price = priceLabel(place.priceLevel);
   const hours = date ? hoursLabel(place.hours, date) : null;
   const photoSrc = place.photoName
@@ -229,7 +229,7 @@ export function PlaceCard({ place, date, isSaved, otherDays = [], onToggle }) {
             {isSaved && (
               <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12l5 5L20 7" /></svg>
             )}
-            {isSaved ? "Added" : "Add"}
+            {isSaved ? doneLabel : addLabel}
           </button>
           <a
             href={place.mapsUrl}
@@ -277,8 +277,14 @@ export default function DayActivities({
   onSaveProfile,
   planTitle = "Your plan for this day",
   aside = null, // trip essentials shown beside the plan, as in the design
+  // On a trip shared with you: "edit" (owner, editors), "suggest" (ideas get
+  // a Suggest button) or "view". Outside "edit" the plan can't be changed.
+  mode = "edit",
+  suggestedIds = null, // Set of place ids you've suggested (suggest mode)
+  belowPlan = null, // e.g. the suggestions panel
 }) {
-  const [editingPreferences, setEditingPreferences] = useState(!profile);
+  const editable = mode === "edit";
+  const [editingPreferences, setEditingPreferences] = useState(editable && !profile);
   const selectedProfile = normalizeProfile(profile ?? DEFAULT_PROFILE);
 
   const [timeOfDay, setTimeOfDay] = useState("Morning");
@@ -417,17 +423,19 @@ export default function DayActivities({
         </section>
       )}
 
-      {!editingPreferences && profile && (
+      {!editingPreferences && (profile || !editable) && (
         <>
           <section aria-labelledby="plan-h">
             <div className="mb-5 flex flex-wrap items-center gap-x-4 gap-y-3">
               <h2 id="plan-h" className="mr-auto font-display text-[clamp(32px,4.5vw,40px)] font-extrabold leading-tight">
                 {planTitle}
               </h2>
-              <a href="#ideas-h" className="font-semibold text-link print:hidden">
-                Add activities
-              </a>
-              {beforeAutoPlan ? (
+              {mode !== "view" && (
+                <a href="#ideas-h" className="font-semibold text-link print:hidden">
+                  {editable ? "Add activities" : "Suggest activities"}
+                </a>
+              )}
+              {!editable ? null : beforeAutoPlan ? (
                 <span className="text-ink-muted">
                   Filled in your day.{" "}
                   <button
@@ -451,6 +459,7 @@ export default function DayActivities({
                 )
               )}
             </div>
+            <fieldset disabled={!editable} className="m-0 min-w-0 border-0 p-0">
             <DayPlanner
               plan={saved}
               onChange={onReorder}
@@ -464,6 +473,8 @@ export default function DayActivities({
               blockWeather={dayWeather?.blocks ?? null}
               {...plannerProps}
             />
+            </fieldset>
+            {belowPlan && <div className="mt-6">{belowPlan}</div>}
           </section>
         </>
       )}
@@ -476,7 +487,7 @@ export default function DayActivities({
       )}
       </div>
 
-      {!editingPreferences && profile && (
+      {!editingPreferences && profile && mode !== "view" && (
         <>
           <section aria-labelledby="ideas-h" className="scroll-mt-6 space-y-8 print:hidden">
             <div className="flex flex-wrap items-end justify-between gap-3">
@@ -489,6 +500,7 @@ export default function DayActivities({
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-3">
+              {editable && (
               <button
                 type="button"
                 onClick={openPreferencesEditor}
@@ -496,6 +508,7 @@ export default function DayActivities({
               >
                 Change trip style
               </button>
+              )}
               <label className="flex items-center gap-2 text-sm font-semibold">
                 Time of day
                 <select
@@ -570,7 +583,9 @@ export default function DayActivities({
                           key={place.id}
                           place={place}
                           date={date}
-                          isSaved={savedIds.has(place.id)}
+                          isSaved={savedIds.has(place.id) || Boolean(suggestedIds?.has(place.id))}
+                          addLabel={editable ? "Add" : "Suggest"}
+                          doneLabel={editable || savedIds.has(place.id) ? "Added" : "Suggested"}
                           otherDays={plannedElsewhere[place.id]}
                           onToggle={(p) =>
                             // Plan it for the time of day it was picked for.

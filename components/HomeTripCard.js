@@ -44,6 +44,7 @@ export default function HomeTripCard({
   onOpen,
   onEdit,
   onRate = null, // past trips: open the rating page
+  shared = null, // "Can view" / "Can suggest" / "Can edit" for trips shared with you
 }) {
   const [unit] = useTempUnit();
   const photo = useCityPhoto(trip.placeId, 640);
@@ -85,7 +86,10 @@ export default function HomeTripCard({
         </>
       )}
       <div className="flex justify-between text-[15px] font-medium">
-        <span>{dateRange(trip.startDate, trip.endDate)}</span>
+        <span>
+          {dateRange(trip.startDate, trip.endDate)}
+          {shared && <span className="mt-1 block text-[13px] font-semibold opacity-90">Shared with you, {shared.toLowerCase()}</span>}
+        </span>
         <span>
           {days} day{days === 1 ? "" : "s"}
         </span>
@@ -111,6 +115,7 @@ export default function HomeTripCard({
         >
           Open plan
         </button>
+        {((past && onRate) || onEdit) && (
         <button
           type="button"
           onClick={(e) => {
@@ -123,6 +128,7 @@ export default function HomeTripCard({
         >
           {past && onRate ? "Rate trip" : "Edit"}
         </button>
+        )}
       </div>
     </article>
   );

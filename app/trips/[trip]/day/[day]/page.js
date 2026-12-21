@@ -14,6 +14,10 @@ import EditTripModal from "@/components/EditTripModal";
 import TripTabs from "@/components/TripTabs";
 import ShareTripModal from "@/components/ShareTripModal";
 import { DeviceOnlyBanner } from "@/components/States";
+import SuggestionsPanel from "@/components/SuggestionsPanel";
+import { useAuth } from "@/components/AuthProvider";
+import { roleOf, canEdit, accountTripId, suggest, ROLE_LABELS } from "@/lib/tripSharing";
+import { friendlyError } from "@/lib/social";
 import { SYNCED_EVENT } from "@/lib/sync";
 import { countryFor } from "@/lib/countries";
 import DayActivities from "@/components/DayActivities";
@@ -56,6 +60,12 @@ export default function DayDetailsPage() {
   const [places, setPlaces] = useState([]);
   const [placesLoading, setPlacesLoading] = useState(false);
   const [placesError, setPlacesError] = useState(null);
+
+  const { supabase, user } = useAuth();
+  const [suggestedIds, setSuggestedIds] = useState(() => new Set());
+  const [suggestNote, setSuggestNote] = useState(null);
+  const [suggestTick, setSuggestTick] = useState(0);
+  const [pending, setPending] = useState(0);
 
   const dayNumber = Number(params.day);
   const slug = params.trip;
@@ -183,6 +193,27 @@ export default function DayDetailsPage() {
 
   const toggleSave = (place) => {
     if (!trip || !selectedDay) return;
+    if (!canEdit(trip)) {
+      // Suggesters: suggest adding it. Taking stops off is in the panel.
+      if (roleOf(trip) !== "suggester" || saved.some((p) => p.id === place.id) || suggestedIds.has(place.id)) return;
+      const tripId = trip.accountId ?? accountTripId(trip.id);
+      if (!supabase || !tripId) return;
+      setSuggestedIds((s) => new Set(s).add(place.id));
+      suggest(supabase, tripId, { kind: "add_stop", day: dayKey(selectedDay.date), stop: placeToStop(place) })
+        .then(() => {
+          setSuggestNote(`Suggested ${place.name}. The organizer will see it.`);
+          setSuggestTick((n) => n + 1);
+        })
+        .catch((e) => {
+          setSuggestedIds((s) => {
+            const n = new Set(s);
+            n.delete(place.id);
+            return n;
+          });
+          setSuggestNote(friendlyError(e));
+        });
+      return;
+    }
 
     const next = saved.some((p) => p.id === place.id)
       ? saved.filter((p) => p.id !== place.id)
@@ -202,7 +233,7 @@ export default function DayDetailsPage() {
     .map((p) => p.id)
     .join(",");
   useEffect(() => {
-    if (!missingKey || !trip || !selectedDay) return;
+    if (!missingKey || !trip || !canEdit(trip) || !selectedDay) return;
     let cancelled = false;
     cachedJson(`/api/place-locations?ids=${encodeURIComponent(missingKey)}`, { ttl: TTL.day })
       .then(({ locations = {} }) => {
@@ -224,7 +255,7 @@ export default function DayDetailsPage() {
   // Sets (or removes) this day's starting point. With applyToOtherDays, days
   // of the trip that have no starting point get the same one.
   const changeStart = (next, applyToOtherDays) => {
-    if (!trip || !selectedDay) return;
+    if (!trip || !selectedDay || !canEdit(trip)) return;
     setStart(next);
     saveDayStart(trip, dayKey(selectedDay.date), next);
     if (next && applyToOtherDays) {
@@ -241,7 +272,7 @@ export default function DayDetailsPage() {
     .map((p) => p.id)
     .join(",");
   useEffect(() => {
-    if (!needsDetailsKey || !trip || !selectedDay) return;
+    if (!needsDetailsKey || !trip || !canEdit(trip) || !selectedDay) return;
     let cancelled = false;
     Promise.all(
       needsDetailsKey.split(",").map((id) =>
@@ -278,14 +309,14 @@ export default function DayDetailsPage() {
   }, [needsDetailsKey, trip, selectedDay]);
 
   const changeDayStart = (min) => {
-    if (!trip || !selectedDay) return;
+    if (!trip || !selectedDay || !canEdit(trip)) return;
     setDayStartMin(min);
     const key = dayKey(selectedDay.date);
     saveDayMeta(trip, key, { ...getDayMeta(trip, key), startTime: min });
   };
 
   const changeTravel = (next) => {
-    if (!trip || !selectedDay) return;
+    if (!trip || !selectedDay || !canEdit(trip)) return;
     setTravel(next);
     const key = dayKey(selectedDay.date);
     saveDayMeta(trip, key, { ...getDayMeta(trip, key), ...next });
@@ -293,7 +324,7 @@ export default function DayDetailsPage() {
 
   // Moves (or copies) a planned place to another day of the trip.
   const moveToDay = (place, targetDay, copy) => {
-    if (!trip || !selectedDay) return;
+    if (!trip || !selectedDay || !canEdit(trip)) return;
     const target = days[targetDay - 1];
     if (!target) return;
     const targetKey = dayKey(target.date);
@@ -320,13 +351,13 @@ export default function DayDetailsPage() {
   };
 
   const reorderPlan = (next) => {
-    if (!trip || !selectedDay) return;
+    if (!trip || !selectedDay || !canEdit(trip)) return;
     setSaved(next);
     saveDayActivities(trip, dayKey(selectedDay.date), next);
   };
 
   const handleSaveProfile = (nextProfile) => {
-    if (!trip) return;
+    if (!trip || !canEdit(trip)) return;
     setProfile(nextProfile);
     saveTripActivityProfile(trip, nextProfile);
   };
@@ -440,6 +471,12 @@ export default function DayDetailsPage() {
               </p>
             </div>
             <div className="flex flex-wrap gap-2.5 print:hidden">
+              {roleOf(trip) !== "owner" && (
+                <span className="inline-flex min-h-11 items-center rounded-full bg-white/15 px-[18px] font-semibold text-[#F1F4F2]">
+                  Shared with you, {ROLE_LABELS[roleOf(trip)].toLowerCase()}
+                </span>
+              )}
+              {canEdit(trip) && (
               <button
                 type="button"
                 onClick={() => setEditing(true)}
@@ -447,6 +484,8 @@ export default function DayDetailsPage() {
               >
                 Edit trip
               </button>
+              )}
+              {roleOf(trip) === "owner" && (
               <button
                 type="button"
                 onClick={() => setSharing(true)}
@@ -454,6 +493,12 @@ export default function DayDetailsPage() {
               >
                 {trip.visibility === "public" ? "Shared with everyone" : trip.visibility === "followers" ? "Shared with followers" : "Share"}
               </button>
+              )}
+              {canEdit(trip) && pending > 0 && (
+                <a href="#sugg-h" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-marigold px-[18px] font-bold text-[#132238] no-underline">
+                  {pending} suggestion{pending === 1 ? "" : "s"}
+                </a>
+              )}
               <Link
                 href={tripPath(trip, "import-export")}
                 className="inline-flex min-h-11 items-center rounded-full border border-[#9CCFCB] px-[22px] font-semibold text-[#F1F4F2] no-underline hover:bg-white/10"
@@ -528,7 +573,30 @@ export default function DayDetailsPage() {
           onSaveProfile={handleSaveProfile}
           planTitle={`${selectedDay.label}, ${weekday}`}
           aside={asideCards}
+          mode={canEdit(trip) ? "edit" : roleOf(trip) === "suggester" ? "suggest" : "view"}
+          suggestedIds={suggestedIds}
+          belowPlan={
+            user && (canEdit(trip) ? trip.accountId || accountTripId(trip.id) : roleOf(trip) === "suggester") ? (
+              <SuggestionsPanel
+                trip={trip}
+                days={days}
+                currentKey={dayKey(selectedDay.date)}
+                saved={saved}
+                mode={canEdit(trip) ? "edit" : "suggest"}
+                onCount={setPending}
+                refreshKey={suggestTick}
+              />
+            ) : null
+          }
         />
+        {suggestNote && (
+          <p role="status" className="fixed bottom-5 left-1/2 z-40 -translate-x-1/2 rounded-full bg-ink-surface px-5 py-3 font-semibold text-[#F1F4F2] shadow-pop">
+            {suggestNote}{" "}
+            <button type="button" onClick={() => setSuggestNote(null)} className="ml-2 underline">
+              OK
+            </button>
+          </p>
+        )}
       </main>
 
       <Footer />

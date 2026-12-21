@@ -11,7 +11,7 @@ import Footer from "@/components/Footer";
 import PopularTrips from "@/components/PopularTrips";
 import HeroMap from "@/components/HeroMap";
 import { useAuth } from "@/components/AuthProvider";
-import { useSharedTrips } from "@/lib/useSharedTrips";
+import { useCommunityTrips } from "@/lib/useCommunityTrips";
 import { useCityPhotoSet } from "@/lib/useCityPhoto";
 import { addTrip, getTrips, tripPath } from "@/lib/storage";
 import { nextRange } from "@/lib/utils";
@@ -106,7 +106,7 @@ function headlineSize(text) {
 export default function NewTripPage() {
   const router = useRouter();
   const { configured, user } = useAuth();
-  const shared = useSharedTrips(30);
+  const shared = useCommunityTrips(30);
   const [destination, setDestination] = useState(null); // { name, main, placeId }
   const [focus, setFocus] = useState(null); // { lat, lng } of the destination
   const [from, setFrom] = useState(null); // home city, optional

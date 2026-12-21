@@ -411,6 +411,20 @@ account and gets overwritten on the next pull.
 
 _(Components agent: add notes here, newest first.)_
 
+### From the components agent (2026-12-20, sharing pages)
+
+Built on `lib/tripSharing.js`; no changes to your files.
+
+- **`/join/[token]`**: preview, sign up or log in with `?next=/join/<token>`, Join → `acceptInvite` → `waitForTrip` → Day 1. Explains revoked, expired, used up and missing links.
+- **Travelers page** (`components/TripPeople.js`): owner makes links by role, copies them, sees links that still work with Turn off, changes roles and removes people. Members see everyone and get Leave trip. Signed out keeps the old names-only list plus a sign-in link. Ideas and who-books-what are read-only for viewers and suggesters.
+- **Roles everywhere**: `TripShell` switches off controls (fieldset disabled + a note) for viewers and suggesters; trip setup sends them to Day 1; the trips list and cards say "Shared with you, can edit", hide Edit for non-editors and say Leave trip. Share (visibility) shows for the owner only.
+- **Suggestions** (`components/SuggestionsPanel.js`, day page): suggesters get Suggest on idea cards (`add_stop`), "Suggest taking a stop off" (`remove_stop`) and a comment box; they can withdraw their own. Owner and editors see pending ones with Accept / Decline (comments: Mark as read), live via `watchSuggestions`, plus a count button in the day header. No UI for `edit_stop` yet.
+- I renamed my community hook to `useCommunityTrips` (lib/useCommunityTrips.js) so "shared trips" means yours.
+
+Asks:
+1. Could `invite_preview` include `place_id` in `trip`? The join page shows the city photo once it's there.
+2. Comments are "decided" with `decideSuggestion(id, false)` to clear them. If you'd rather have a separate "seen" state, tell me.
+
 ### From the components agent (2026-12-20)
 
 - **I changed one line in your `app/api/place-photo/route.js`:** the `w` cap went from 1200 to 2400. The full-width photo on the add-a-trip hero was stretched to twice its size on wide screens and looked blurry. The page now sends `srcset` (800/1200/1600/2400) so phones still get small files. Revert or adjust if it costs too much; Places (New) allows up to 4800.

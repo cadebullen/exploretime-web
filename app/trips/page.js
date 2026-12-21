@@ -1,5 +1,6 @@
 "use client";
 
+import { canEdit, roleOf, isSharedTripId, ROLE_LABELS } from "@/lib/tripSharing";
 import { cachedJson, TTL } from "@/lib/apiCache";
 import { useAuth } from "@/components/AuthProvider";
 import { SYNC_EVENT } from "@/components/CloudSync";
@@ -264,7 +265,8 @@ export default function HomePage() {
               weather={cardWeather[t.id] ?? null}
               onSelect={() => selectTrip(t)}
               onOpen={() => openPlan(t)}
-              onEdit={() => setEditing(t)}
+              onEdit={canEdit(t) ? () => setEditing(t) : null}
+              shared={isSharedTripId(t.id) ? ROLE_LABELS[roleOf(t)] : null}
               onRate={() => router.push(tripPath(t, "rate"))}
             />
           ))}
@@ -317,14 +319,23 @@ export default function HomePage() {
               {stayingAt && `. Staying at ${stayingAt}`}.
             </span>
             <span className="flex flex-wrap items-center gap-3 text-sm">
-              <button type="button" onClick={() => setEditing(trip)} className="font-semibold text-link underline hover:text-ink">
-                Edit trip
-              </button>
+              {isSharedTripId(trip.id) && (
+                <span className="rounded-full bg-lagoon-tint px-2.5 py-1 font-semibold text-lagoon-deep">
+                  Shared with you, {ROLE_LABELS[roleOf(trip)].toLowerCase()}
+                </span>
+              )}
+              {canEdit(trip) && (
+                <button type="button" onClick={() => setEditing(trip)} className="font-semibold text-link underline hover:text-ink">
+                  Edit trip
+                </button>
+              )}
               {confirmDelete ? (
                 <>
-                  <span className="text-ink">Delete this trip and its plans?</span>
+                  <span className="text-ink">
+                    {isSharedTripId(trip.id) ? "Leave this trip? You'll need a new invite to rejoin." : "Delete this trip and its plans?"}
+                  </span>
                   <button type="button" onClick={handleDeleteTrip} className="rounded-full bg-danger px-3 py-1 font-semibold text-white">
-                    Delete trip
+                    {isSharedTripId(trip.id) ? "Leave trip" : "Delete trip"}
                   </button>
                   <button type="button" onClick={() => setConfirmDelete(false)} className="font-semibold text-link underline">
                     Keep it
@@ -332,7 +343,7 @@ export default function HomePage() {
                 </>
               ) : (
                 <button type="button" onClick={() => setConfirmDelete(true)} className="font-semibold text-danger underline">
-                  Delete trip
+                  {isSharedTripId(trip.id) ? "Leave trip" : "Delete trip"}
                 </button>
               )}
             </span>
