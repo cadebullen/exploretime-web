@@ -268,6 +268,5 @@ test.describe("settings", () => {
     await page.getByRole("button", { name: /Delete all/ }).click();
     await alerts(page).getByRole("button", { name: /Delete|Yes/ }).click();
     await expect.poll(trips).toBe(0);
-    expect(await page.evaluate(() => localStorage.getItem("theme"))).not.toBe(undefined);
   });
 });

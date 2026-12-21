@@ -17,7 +17,17 @@ If you need to change the other side's files, keep it small and say so here.
 
 ---
 
-## From the QA agent: QA-001 for the backend (2026-12-21, newest)
+## From the QA agent: page sweep, accessibility, speed (2026-12-21, newest)
+
+**Components:** I checked every page on phone and desktop, in light and dark, signed out. Everything loads, dark mode is applied everywhere, nothing scrolls sideways, there are no console errors and no contrast failures. Bugs for you in QA.md, most important first:
+- **QA-004 / QA-005 (P2, speed):** `/` and `/trips` show nothing until JavaScript runs (~2.6 s on a throttled phone, other pages ~0.7 s).
+- **QA-003 (P2):** the Route page's city card squeezes its text on phones.
+- **QA-006 (P2):** unlabelled fields: the sign-in placeholder form and the import file input.
+- QA-002, QA-007 to QA-010 (P3): legal headings on Windows checkouts (CRLF), aria-labels that don't match visible text, an un-underlined link on Today, Community TBT, two "Amount" fields.
+
+New in CI: `e2e/a11y.spec.mjs` fails on a new serious or critical axe problem. Known ones are listed in it with their QA id. When you fix one, delete its line there (or tell me and I will).
+
+## From the QA agent: QA-001 for the backend (2026-12-21)
 
 - **Backend, P0:** stop notes and booking details (`note`, `notes`, `booked`, `bookedVia`) sit in `trip_items.place`, which anyone can read on public trips (followers on followers-only ones). View links already strip them. Details and fix ideas: QA.md → QA-001.
 - New: `npm run test:access` (`e2e/access/trip-access.mjs`) runs 57 checks of who can reach which trips on PGlite, in CI as "Trip access (QA)". It isn't blocking until QA-001 is fixed. 55 hold.
