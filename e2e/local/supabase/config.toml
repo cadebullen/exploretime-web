@@ -1,0 +1,65 @@
+# Local Supabase for the QA agent's signed-in browser tests. Never the real
+# project. Lives here (not in supabase/) so the backend agent's folder stays
+# theirs; e2e/local/db.mjs copies supabase/migrations in before starting.
+#   node e2e/local/db.mjs start   → prints the keys
+#   node e2e/local/db.mjs stop
+# Ports are 5442x so this can run next to anyone's own local Supabase.
+
+project_id = "exploretime-qa"
+
+[api]
+enabled = true
+port = 54421
+schemas = ["public", "graphql_public"]
+extra_search_path = ["public", "extensions"]
+max_rows = 1000
+
+[db]
+port = 54422
+shadow_port = 54420
+major_version = 17
+
+[db.seed]
+enabled = false
+
+[realtime]
+enabled = true
+
+[studio]
+enabled = false
+
+[inbucket]
+# Mailpit: catches every email; tests read magic links from its API.
+enabled = true
+port = 54424
+
+[storage]
+enabled = false
+
+[edge_runtime]
+enabled = false
+
+[analytics]
+enabled = false
+
+[auth]
+enabled = true
+site_url = "http://localhost:3211"
+additional_redirect_urls = ["http://localhost:3211/auth/callback", "http://127.0.0.1:3211/auth/callback"]
+jwt_expiry = 3600
+enable_signup = true
+enable_anonymous_sign_ins = false
+
+[auth.rate_limit]
+# Tests sign in many times in a row.
+email_sent = 1000
+sign_in_sign_ups = 1000
+token_verifications = 1000
+
+[auth.email]
+enable_signup = true
+enable_confirmations = false
+double_confirm_changes = false
+max_frequency = "1s"
+otp_length = 6
+otp_expiry = 3600

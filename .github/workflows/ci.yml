@@ -30,6 +30,12 @@ jobs:
         run: npm test
       - name: Database access rules
         run: npm run test:db
+      # QA agent's adversarial trip-access checks (e2e/access/). Not blocking
+      # while QA-001 (stop notes readable on public trips) is open; the QA
+      # agent makes it blocking once that's fixed. See QA.md.
+      - name: Trip access (QA)
+        run: npm run test:access
+        continue-on-error: true
       - name: Build
         run: npm run build
         env:

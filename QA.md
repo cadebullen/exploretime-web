@@ -19,7 +19,18 @@ dashboards, decisions).
 
 ## Open bugs
 
-_None yet._
+### QA-001 · P0 · backend · Stop notes and booking details are readable by anyone on public trips
+
+Open. Found 2026-12-21 by `npm run test:access` (`e2e/access/trip-access.mjs`).
+
+`lib/sync.js` `itemRow()` saves the whole local stop as `trip_items.place`, including `note`, `notes`, `booked` and `bookedVia`. Anyone, signed out included, can read `trip_items` for a public trip, and followers can for a followers-only one. View links strip exactly those four fields (`trip_by_share_link`), so they're meant to be private, but the table hands them out anyway.
+
+Steps:
+1. Signed in as Ana, add a stop to a trip, give it a note ("door code 4821") and mark it booked, then make the trip public.
+2. Signed out, with only the publishable key: `GET {SUPABASE_URL}/rest/v1/trip_items?trip_id=eq.<trip id>&select=place`.
+3. The note and booking reference are in the reply. Expected: they aren't.
+
+Fix ideas (backend's call): keep those fields out of `place` and in a column or table only members can read, or strip them on save and keep them in `trip_data`. The UI shouldn't need to change. Once fixed, `npm run test:access` passes, and I'll make its CI step blocking.
 
 ## Requests
 

@@ -11,6 +11,8 @@
     "test:app": "node --import ./tests/setup/register.mjs --test \"tests/*.test.mjs\"",
     "test:api": "vitest run",
     "test:db": "node supabase/tests/rls.mjs",
+    "test:access": "node e2e/access/trip-access.mjs",
+    "db:local": "node e2e/local/db.mjs",
     "preview": "next build && next start",
     "test:e2e": "playwright test"
   },
