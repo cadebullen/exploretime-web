@@ -1,5 +1,6 @@
 "use client";
 
+import { useStored } from "@/lib/useClient";
 import { cachedJson, TTL } from "@/lib/apiCache";
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
@@ -133,7 +134,7 @@ const FILTERS = [
 export default function ExplorePage() {
   const theme = useTheme();
   const { supabase, user } = useAuth();
-  const [trips, setTrips] = useState([]);
+  const [trips] = useStored(() => getTrips().sort((a, b) => new Date(a.startDate) - new Date(b.startDate)), [], []);
   const [friends, setFriends] = useState([]);
   const [show, setShow] = useState({ upcoming: true, past: true, friends: true });
   const [route, setRoute] = useState(true);
@@ -158,10 +159,9 @@ export default function ExplorePage() {
   };
 
   useEffect(() => {
-    const list = getTrips().sort((a, b) => new Date(a.startDate) - new Date(b.startDate));
-    setTrips(list);
-    locate(list.map((t) => t.placeId));
-  }, []);
+    locate(trips.map((t) => t.placeId));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trips]);
 
   // Trips shared by people you follow (row-level security decides which).
   useEffect(() => {

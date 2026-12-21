@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsClient, useKeyed, useStored } from "@/lib/useClient";
 import { cachedJson, TTL } from "@/lib/apiCache";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
@@ -29,28 +30,30 @@ const short = (iso) => new Date(iso).toLocaleDateString("en-US", { month: "short
 // ideas for each day that still has room. Uses the same suggestions and
 // scoring as the day page.
 export default function RecommendationsPage() {
-  const [trips, setTrips] = useState([]);
+  const [trips] = useStored(getTrips, [], []);
   const [trip, setTrip] = useState(null);
   const [profile, setProfile] = useState(null);
   const [editing, setEditing] = useState(false);
-  const [places, setPlaces] = useState([]);
-  const [status, setStatus] = useState("idle"); // idle | loading | error
   const [days, setDays] = useState([]);
   const [needs, setNeeds] = useState({ diets: [], access: null }); // saved per trip
 
-  useEffect(() => {
-    const list = getTrips();
-    setTrips(list);
-    setTrip(getActiveTrip() ?? list[0] ?? null);
-  }, []);
+  // The trip you were last looking at, once the browser has loaded.
+  const isClient = useIsClient();
+  const [started, setStarted] = useState(false);
+  if (isClient && !started) {
+    setStarted(true);
+    setTrip(getActiveTrip() ?? getTrips()[0] ?? null);
+  }
 
-  useEffect(() => {
-    if (!trip) return;
+  // A different trip loads its style, days and needs.
+  const [loadedFor, setLoadedFor] = useState(null);
+  if (trip && trip !== loadedFor) {
+    setLoadedFor(trip);
     setProfile(normalizeProfile(getTripActivityProfile(trip) ?? DEFAULT_PROFILE));
     setDays(tripDays(trip));
     const n = getTripData(trip, "needs", null);
     setNeeds({ diets: Array.isArray(n?.diets) ? n.diets : [], access: n?.access ?? null });
-  }, [trip]);
+  }
 
   const saveNeeds = (next) => {
     setNeeds(next);
@@ -59,26 +62,31 @@ export default function RecommendationsPage() {
 
   const interestsKey = profile?.interests.join(",");
   const dietsKey = needs.diets.join(",");
-  useEffect(() => {
-    if (!trip || !interestsKey) return;
-    let cancelled = false;
+  const query = useMemo(() => {
+    if (!trip || !interestsKey) return null;
     const params = new URLSearchParams({ city: trip.destination, interests: interestsKey });
     if (trip.placeId) params.set("placeId", trip.placeId);
     if (dietsKey) params.set("diets", dietsKey);
     if (needs.access) params.set("access", needs.access);
-    setStatus("loading");
-    cachedJson(`/api/recommendations?${params}`, { ttl: TTL.long })
+    return params.toString();
+  }, [trip, interestsKey, dietsKey, needs.access]);
+  const [result, setFor] = useKeyed(query, null); // { places } | { error: true }
+  const places = result?.places ?? [];
+  const status = !query ? "idle" : !result ? "loading" : result.error ? "error" : "idle"; // idle | loading | error
+  useEffect(() => {
+    if (!query) return;
+    let cancelled = false;
+    cachedJson(`/api/recommendations?${query}`, { ttl: TTL.long })
       .then((d) => {
         if (cancelled) return;
         if (d.error) throw new Error(d.error);
-        setPlaces(d.places ?? []);
-        setStatus("idle");
+        setFor(query, { places: d.places ?? [] });
       })
-      .catch(() => !cancelled && setStatus("error"));
+      .catch(() => !cancelled && setFor(query, { error: true }));
     return () => {
       cancelled = true;
     };
-  }, [trip, interestsKey, dietsKey, needs.access]);
+  }, [query, setFor]);
 
   const saveProfile = (next) => {
     setProfile(next);

@@ -38,18 +38,17 @@ export default function ShareLinkPage() {
   const { token } = useParams();
   const router = useRouter();
   const { configured, supabase } = useAuth();
-  const [data, setData] = useState(undefined); // undefined loading, null missing
+  const [loaded, setData] = useState(undefined);
+  // undefined loading, null missing (or no account service to ask).
+  const data = !supabase && configured === false ? null : loaded;
   const [copyDate, setCopyDate] = useState(isoToday(30));
 
   useEffect(() => {
-    if (!supabase) {
-      if (configured === false) setData(null);
-      return;
-    }
+    if (!supabase) return;
     tripByShareLink(supabase, token)
       .then((d) => setData(d ?? null))
       .catch(() => setData(null));
-  }, [supabase, configured, token]);
+  }, [supabase, token]);
 
   const photo = useCityPhotoSet(data?.trip?.place_id ?? null);
 

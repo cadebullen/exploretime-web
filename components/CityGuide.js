@@ -1,5 +1,6 @@
 "use client";
 
+import { useKeyed } from "@/lib/useClient";
 import { useEffect, useState } from "react";
 
 const API = "https://en.wikivoyage.org/w/api.php";
@@ -8,6 +9,7 @@ const WANT = [
   [/^get around$/i, "Getting around"],
   [/^stay safe$/i, "Staying safe"],
   [/^stay healthy$/i, "Water and health"],
+  [/^go next$/i, "Day trips and nearby"],
 ];
 const MAX = 520;
 
@@ -36,14 +38,14 @@ function plain(html) {
 }
 
 // A short city guide from Wikivoyage (free to reuse with credit): what the
-// city is like, getting around, staying safe, water and health. Each part
+// city is like, getting around, staying safe, water and health, and day
+// trips (its "Go next" section). Each part
 // links to the full guide. Shows nothing if Wikivoyage has no page for it.
 export function useCityGuide(city) {
-  const [guide, setGuide] = useState(undefined); // undefined loading, null none
+  const [guide, setFor] = useKeyed(city || null, undefined); // undefined loading, null none
   useEffect(() => {
-    if (!city) return setGuide(null);
+    if (!city) return;
     let cancelled = false;
-    setGuide(undefined);
     (async () => {
       const s = await json({ action: "parse", page: city, prop: "sections" });
       if (s.error || !s.parse) return null;
@@ -63,11 +65,11 @@ export function useCityGuide(city) {
       const sections = parts.filter(Boolean);
       return sections.length ? { title, url: `https://en.wikivoyage.org/wiki/${encodeURIComponent(title.replace(/ /g, "_"))}`, sections } : null;
     })()
-      .then((g) => !cancelled && setGuide(g))
-      .catch(() => !cancelled && setGuide(null));
+      .then((g) => !cancelled && setFor(city, g))
+      .catch(() => !cancelled && setFor(city, null));
     return () => {
       cancelled = true;
     };
-  }, [city]);
-  return guide;
+  }, [city, setFor]);
+  return city ? guide : null;
 }

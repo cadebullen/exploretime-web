@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useRouter, useSearchParams } from "next/navigation";
 import PageShell from "@/components/PageShell";
 import { getDayActivities, saveDayActivities, dayPath } from "@/lib/storage";
 import { useTripPage } from "@/lib/useTripPage";
@@ -19,14 +19,12 @@ const TIMES = Array.from({ length: (24 - 7) * 4 }, (_, i) => 7 * 60 + i * 15);
 export default function ReservePage() {
   const router = useRouter();
   const data = useTripPage();
-  const [q, setQ] = useState(null); // { day, stop }
+  // Which stop, from ?day=&stop= in the address.
+  const params = useSearchParams();
+  const q = { day: Number(params.get("day")) || 1, stop: params.get("stop") };
   const [party, setParty] = useState(2);
   const [form, setForm] = useState({ time: 19 * 60, via: "OpenTable", conf: "" });
 
-  useEffect(() => {
-    const sp = new URLSearchParams(window.location.search);
-    setQ({ day: Number(sp.get("day")) || 1, stop: sp.get("stop") });
-  }, []);
 
   if (!data || !q) return null;
   const { trip, days } = data;

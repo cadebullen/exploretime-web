@@ -1,5 +1,6 @@
 "use client";
 
+import { useKeyed, useStored } from "@/lib/useClient";
 import { Suspense, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -17,17 +18,18 @@ function Search() {
   const router = useRouter();
   const params = useSearchParams();
   const urlQ = params.get("q") ?? "";
-  const [q, setQ] = useState("");
-  const [term, setTerm] = useState("");
+  const [q, setQ] = useState(urlQ);
+  const [term, setTerm] = useState(urlQ);
   const [tab, setTab] = useState("All");
-  const [index, setIndex] = useState([]);
-
-  useEffect(() => {
+  // A new ?q= in the address (from the header search) replaces the search.
+  const [fromUrl, setFromUrl] = useState(urlQ);
+  if (urlQ !== fromUrl) {
+    setFromUrl(urlQ);
     setQ(urlQ);
     setTerm(urlQ);
-  }, [urlQ]);
+  }
 
-  useEffect(() => {
+  const [index] = useStored(() => {
     const items = [];
     for (const t of getTrips()) {
       const city = t.destination.split(",")[0];
@@ -39,15 +41,18 @@ function Search() {
         items.push({ group: "Notes", title: tip.text, meta: `${city} tip, ${tip.topic}`, href: tripPath(t, "essentials") });
       }
     }
-    setIndex(items);
-  }, []);
+    return items;
+  }, [], []);
 
   // Other travelers: public trips, posts and people (when accounts are on).
   const { supabase } = useAuth();
-  const [remote, setRemote] = useState([]);
+  const remoteTerm = supabase && term.trim().length >= 2 ? term.trim() : null;
+  const [remoteFound, setFor] = useKeyed(remoteTerm, []);
+  const remote = remoteTerm ? remoteFound : [];
   useEffect(() => {
-    const s = term.trim();
-    if (!supabase || s.length < 2) return setRemote([]);
+    const s = remoteTerm;
+    if (!s) return;
+    const setRemote = (list) => setFor(s, list);
     let cancelled = false;
     const like = `%${s.replace(/[%_,()]/g, " ")}%`;
     Promise.all([
@@ -68,7 +73,7 @@ function Search() {
     return () => {
       cancelled = true;
     };
-  }, [supabase, term]);
+  }, [supabase, remoteTerm, setFor]);
 
   const results = useMemo(() => {
     const s = term.trim().toLowerCase();

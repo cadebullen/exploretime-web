@@ -1,5 +1,6 @@
 "use client";
 
+import { useKeyed, useStored } from "@/lib/useClient";
 import { cachedJson, readApi, TTL } from "@/lib/apiCache";
 import { useState, useRef, useEffect, useMemo } from "react";
 import { DayPicker } from "react-day-picker";
@@ -15,7 +16,7 @@ import { useCommunityTrips } from "@/lib/useCommunityTrips";
 import { useCityPhotoSet } from "@/lib/useCityPhoto";
 import { addTrip, getTrips, tripPath } from "@/lib/storage";
 import { nextRange } from "@/lib/utils";
-import { getDefaultVisibility } from "@/lib/notifyPrefs";
+import { getDefaultVisibility, loadPrefs } from "@/lib/notifyPrefs";
 
 const HOME_AIRPORT_KEY = "homeAirport"; // display preference, shared with Flights
 const HOME_CITY_KEY = "homeCity"; // { name, main, placeId }, stays in this browser
@@ -29,9 +30,11 @@ function CityField({ id, label, value, onPick, onType, placeholder, onRateLimit 
   const [options, setOptions] = useState([]);
   const timer = useRef(null);
   // Show a picked place; clearing the value while typing keeps the text.
-  useEffect(() => {
+  const [shownValue, setShownValue] = useState(value);
+  if (value !== shownValue) {
+    setShownValue(value);
     if (value) setText(value.name);
-  }, [value]);
+  }
 
   const search = (q) => {
     clearTimeout(timer.current);
@@ -106,45 +109,51 @@ function headlineSize(text) {
 // a boarding pass. Below: postcards from travelers and what you get.
 export default function NewTripPage() {
   const router = useRouter();
-  const { configured, user } = useAuth();
+  const { configured, user, supabase } = useAuth();
   const shared = useCommunityTrips(30);
   const [destination, setDestination] = useState(null); // { name, main, placeId }
-  const [focus, setFocus] = useState(null); // { lat, lng } of the destination
-  const [from, setFrom] = useState(null); // home city, optional
+  const [focus, setFocusFor] = useKeyed(destination?.placeId ?? null, null); // { lat, lng } of the destination
+  const [from, setFrom] = useStored(() => {
+    try {
+      return JSON.parse(localStorage.getItem(HOME_CITY_KEY) ?? "null");
+    } catch {
+      return null;
+    }
+  }, [], null); // home city, optional
   const [range, setRange] = useState({ from: undefined, to: undefined });
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [error, setError] = useState("");
-  const [hasTrips, setHasTrips] = useState(false);
-  const [photoIn, setPhotoIn] = useState(false);
+  const [hasTrips] = useStored(() => getTrips().length > 0, [], false);
   const photo = useCityPhotoSet(destination?.placeId);
+  // The photo fades in once its moment comes (keyed, so a new photo starts hidden).
+  const photoKey = photo ? `${photo.src}|${focus ? "map" : ""}` : null;
+  const [shownPhoto, setShownPhoto] = useState(null);
+  const photoIn = Boolean(photoKey) && shownPhoto === photoKey;
 
+  // Signed in, new trips start with the account's default visibility.
   useEffect(() => {
-    setHasTrips(getTrips().length > 0);
-    try {
-      setFrom(JSON.parse(localStorage.getItem(HOME_CITY_KEY) ?? "null"));
-    } catch {}
-  }, []);
+    if (user && supabase) loadPrefs(supabase, user);
+  }, [user, supabase]);
 
   // Where the picked city is, so the map can fly there.
   useEffect(() => {
-    setFocus(null);
     if (!destination?.placeId) return;
     let cancelled = false;
-    cachedJson(`/api/place-locations?ids=${encodeURIComponent(destination.placeId)}`, { ttl: TTL.day })
-      .then((d) => !cancelled && setFocus(d.locations?.[destination.placeId] ?? null))
+    const id = destination.placeId;
+    cachedJson(`/api/place-locations?ids=${encodeURIComponent(id)}`, { ttl: TTL.day })
+      .then((d) => !cancelled && setFocusFor(id, d.locations?.[id] ?? null))
       .catch(() => {});
     return () => {
       cancelled = true;
     };
-  }, [destination]);
+  }, [destination, setFocusFor]);
 
   // Let the map fly first, then fade the photo in over it.
   useEffect(() => {
-    setPhotoIn(false);
-    if (!photo) return;
-    const t = setTimeout(() => setPhotoIn(true), focus ? 2000 : 300);
+    if (!photoKey) return;
+    const t = setTimeout(() => setShownPhoto(photoKey), focus ? 2000 : 300);
     return () => clearTimeout(t);
-  }, [photo, focus]);
+  }, [photoKey, focus]);
 
   const pins = useMemo(
     () =>

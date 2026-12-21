@@ -26,7 +26,10 @@ function Travelers({ trip }) {
   const [idea, setIdea] = useState("");
   const [bookings, setBookings] = useState([]);
 
-  useEffect(() => {
+  // Load this trip's people, ideas and bookings (again if the trip changes).
+  const [loadedFor, setLoadedFor] = useState(null);
+  if (loadedFor !== trip) {
+    setLoadedFor(trip);
     setPeople(getTravelers(trip));
     setIdeas(getTripData(trip, "ideas", []));
     setOwners(getTripData(trip, "bookingOwners", {}));
@@ -39,7 +42,7 @@ function Travelers({ trip }) {
           .map(({ day, stop }) => ({ id: stop.id, name: stop.name, day, booked: !!stop.booked })),
       ],
     );
-  }, [trip]);
+  }
 
   const savePeople = (next) => {
     setPeople(next);

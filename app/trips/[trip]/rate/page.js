@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useStored } from "@/lib/useClient";
+import { useEffect, useState, useMemo } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -39,18 +40,13 @@ function Stars({ value, onChange, label, size = 28 }) {
 export default function RateTripPage() {
   const router = useRouter();
   const data = useTripPage();
-  const [r, setR] = useState(null);
+  const [r, setR] = useStored(() => (data ? getTripData(data.trip, "ratings", { overall: 0, note: "", stops: {} }) : null), [data?.trip], null);
   const params = useParams();
   const { configured, supabase, user } = useAuth();
   const [postIt, setPostIt] = useState(false);
   const [posting, setPosting] = useState(false);
   const [postError, setPostError] = useState(null);
-  const [days, setDays] = useState([]);
-  useEffect(() => {
-    if (!data) return;
-    setR(getTripData(data.trip, "ratings", { overall: 0, note: "", stops: {} }));
-    setDays(tripDays(data.trip));
-  }, [data]);
+  const days = useMemo(() => (data ? tripDays(data.trip) : []), [data]);
   if (!data || !r) return null;
   const { trip } = data;
   const city = trip.destination.split(",")[0];

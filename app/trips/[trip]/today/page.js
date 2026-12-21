@@ -1,5 +1,6 @@
 "use client";
 
+import { useStored } from "@/lib/useClient";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import TripShell from "@/components/TripShell";
@@ -33,14 +34,13 @@ function Today({ trip }) {
   const pick = pickDay(trip, days);
   const day = days[pick.index];
   const weather = useDayWeather(trip, day?.date);
-  const [state, setState] = useState({ done: [], skipped: [] });
+  const [state, setState] = useStored(() => (day ? getTripData(trip, `today:${day.key}`, { done: [], skipped: [] }) : { done: [], skipped: [] }), [trip, day], { done: [], skipped: [] });
   const [delay, setDelay] = useState(0);
   const [now, setNow] = useState(() => new Date());
   const country = countryFor(trip.destination);
   const start = day ? getDayStart(trip, day.key) : null;
 
   useEffect(() => {
-    if (day) setState(getTripData(trip, `today:${day.key}`, { done: [], skipped: [] }));
     const t = setInterval(() => setNow(new Date()), 60000);
     return () => clearInterval(t);
   }, [trip, day]);

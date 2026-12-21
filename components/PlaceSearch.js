@@ -23,10 +23,7 @@ export default function PlaceSearch({
 
   useEffect(() => {
     clearTimeout(timer.current);
-    if (query.trim().length < 2) {
-      setResults([]);
-      return;
-    }
+    if (query.trim().length < 2) return;
     timer.current = setTimeout(async () => {
       setSearching(true);
       setError(null);
@@ -63,7 +60,7 @@ export default function PlaceSearch({
         )}
       </div>
 
-      {results.length > 0 && (
+      {query.trim().length >= 2 && results.length > 0 && (
         <ul className="max-h-64 divide-y divide-line overflow-y-auto rounded-md border border-line">
           {results.map((r) => (
             <li key={r.id}>

@@ -1,5 +1,6 @@
 "use client";
 
+import { useStored } from "@/lib/useClient";
 import { cachedJson, TTL } from "@/lib/apiCache";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import DayPlan from "@/components/DayPlan";
@@ -59,18 +60,25 @@ export default function DayPlanner({
     else next[fromId] = m;
     onTravelChange({ travelMode, legModes: next });
   };
-  const [route, setRoute] = useState(null);
+  const [fetchedRoute, setRoute] = useState(null);
   const [routeError, setRouteError] = useState(null);
   const [pickingStart, setPickingStart] = useState(false);
   const isDesktop = useIsDesktop();
-  const [mapOpen, setMapOpen] = useState(false);
+  const [mapOpenRaw, setMapOpen] = useState(false);
+  // The full-screen phone map only exists on small screens.
+  const mapOpen = mapOpenRaw && !isDesktop;
   // Desktop map below the plan can be hidden; the choice is remembered.
-  const [mapVisible, setMapVisible] = useState(true);
-  useEffect(() => {
-    try {
-      if (localStorage.getItem("dayMapVisible") === "false") setMapVisible(false);
-    } catch {}
-  }, []);
+  const [mapVisible, setMapVisible] = useStored(
+    () => {
+      try {
+        return localStorage.getItem("dayMapVisible") !== "false";
+      } catch {
+        return true;
+      }
+    },
+    [],
+    true,
+  );
   const toggleMap = () =>
     setMapVisible((v) => {
       try {
@@ -92,9 +100,6 @@ export default function DayPlanner({
       window.removeEventListener("keydown", onKey);
     };
   }, [mapOpen]);
-  useEffect(() => {
-    if (isDesktop) setMapOpen(false);
-  }, [isDesktop]);
 
   // Route from the starting point (if any) through the stops that have
   // coordinates, in plan order.
@@ -105,6 +110,8 @@ export default function DayPlanner({
     ],
     [ordered, start],
   );
+  // No route without two places to go between.
+  const route = stops.length < 2 ? null : fetchedRoute;
   const legModesKey = JSON.stringify(legModes);
   const dateKey = date ? date.toDateString() : "";
   // Rough departure time for a leg, for transit timetables: an hour into the
@@ -125,12 +132,8 @@ export default function DayPlanner({
     .join("|");
 
   useEffect(() => {
-    if (stops.length < 2) {
-      setRoute(null);
-      return;
-    }
+    if (stops.length < 2) return;
     let cancelled = false;
-    setRouteError(null);
     cachedJson("/api/route", {
       ttl: TTL.long,
       method: "POST",
@@ -155,6 +158,7 @@ export default function DayPlanner({
           setRouteError(d.error);
         } else {
           setRoute(d);
+          setRouteError(null);
         }
       })
       .catch(() => !cancelled && setRouteError("Couldn't reach the server."));

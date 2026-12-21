@@ -1,5 +1,6 @@
 "use client";
 
+import { useStored } from "@/lib/useClient";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/AuthProvider";
@@ -40,26 +41,25 @@ function CopyField({ url }) {
 function ViewLinks({ trip }) {
   const { user, supabase } = useAuth();
   const signedIn = Boolean(user && supabase);
-  const [links, setLinks] = useState([]); // signed in
-  const [guest, setGuest] = useState(null); // signed out
+  const [loadedLinks, setLinks] = useState([]); // signed in
+  const [guest, setGuest] = useStored(() => getGuestShare(trip.id), [trip.id], null); // signed out
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const tripId = trip.accountId ?? accountTripId(trip.id);
 
-  const load = useCallback(async () => {
-    if (signedIn) {
-      if (!tripId) return setLinks([]);
-      try {
-        setLinks(await listShareLinks(supabase, tripId));
-      } catch {
-        setLinks([]);
-      }
-    } else setGuest(getGuestShare(trip.id));
-  }, [signedIn, supabase, tripId, trip.id]);
+  const links = tripId ? loadedLinks : [];
+  const load = useCallback(() => {
+    if (!signedIn) {
+      setGuest(getGuestShare(trip.id));
+      return Promise.resolve();
+    }
+    if (!tripId) return Promise.resolve();
+    return listShareLinks(supabase, tripId).then(setLinks, () => setLinks([]));
+  }, [signedIn, supabase, tripId, trip.id, setGuest]);
 
   useEffect(() => {
-    load();
-  }, [load]);
+    if (signedIn && tripId) listShareLinks(supabase, tripId).then(setLinks, () => setLinks([]));
+  }, [signedIn, supabase, tripId]);
 
   const run = async (fn) => {
     setBusy(true);

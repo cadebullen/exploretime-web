@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import Avatar from "@/components/Avatar";
 import { useAuth } from "@/components/AuthProvider";
@@ -57,26 +57,27 @@ export default function TripPeople({ trip, onPeople }) {
   const role = roleOf(trip);
   const isOwner = role === "owner";
   const tripId = trip.accountId ?? accountTripId(trip.id);
-  const [people, setPeople] = useState(null); // { owner, members }
+  const [loadedPeople, setPeople] = useState(null); // { owner, members }
   const [invites, setInvites] = useState([]);
   const [newRole, setNewRole] = useState("editor");
   const [made, setMade] = useState(null); // the invite just created
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
 
-  const load = useCallback(async () => {
-    if (!supabase || !tripId) {
-      setPeople({ owner: isOwner ? profile : null, members: [] });
-      return;
-    }
-    try {
-      const [p, i] = await Promise.all([listMembers(supabase, tripId), isOwner ? listInvites(supabase, tripId) : []]);
-      setPeople(p);
-      setInvites(i);
-    } catch (e) {
-      setError(friendlyError(e));
-    }
-  }, [supabase, tripId, isOwner, profile]);
+  // A trip that isn't in the account yet has just you.
+  const justYou = useMemo(() => ({ owner: isOwner ? profile : null, members: [] }), [isOwner, profile]);
+  const people = supabase && tripId ? loadedPeople : justYou;
+
+  const load = useCallback(() => {
+    if (!supabase || !tripId) return Promise.resolve();
+    return Promise.all([listMembers(supabase, tripId), isOwner ? listInvites(supabase, tripId) : []]).then(
+      ([p, i]) => {
+        setPeople(p);
+        setInvites(i);
+      },
+      (e) => setError(friendlyError(e)),
+    );
+  }, [supabase, tripId, isOwner]);
 
   useEffect(() => {
     load();

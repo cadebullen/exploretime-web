@@ -1,5 +1,6 @@
 "use client";
 
+import { useStored } from "@/lib/useClient";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import TripShell from "@/components/TripShell";
@@ -24,7 +25,7 @@ function Essentials({ trip, days }) {
   const country = countryFor(trip.destination);
   const weather = useDayWeather(trip, days[0]?.date);
   const time = localTimeFor(weather?.timezone);
-  const [tips, setTips] = useState([]);
+  const [tips, setTips] = useStored(() => getTripData(trip, "tips", []), [trip], []);
   const guide = useCityGuide(city);
   const phrases = phrasesFor(country?.languages);
   const { supabase } = useAuth();
@@ -35,7 +36,6 @@ function Essentials({ trip, days }) {
   }, [supabase, city]);
   const [topic, setTopic] = useState("All");
   const [draft, setDraft] = useState({ topic: TOPICS[0], text: "" });
-  useEffect(() => setTips(getTripData(trip, "tips", [])), [trip]);
 
   const facts = [
     time && ["Time", `${time.now} there`, time.diff],

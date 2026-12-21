@@ -1,5 +1,6 @@
 "use client";
 
+import { useStored } from "@/lib/useClient";
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import PageShell from "@/components/PageShell";
@@ -13,8 +14,7 @@ const KINDS = ["Everything", "Trips", "Stays", "Food", "Activities"];
 // and a backend; the layout uses bracketed placeholders, not real people.
 export default function CommunityPlaceholder() {
   const [kind, setKind] = useState("Everything");
-  const [cities, setCities] = useState([]);
-  useEffect(() => setCities([...new Set(getTrips().map((t) => t.destination.split(",")[0]))]), []);
+  const [cities] = useStored(() => [...new Set(getTrips().map((t) => t.destination.split(",")[0]))], [], []);
 
   const posts = [
     { kind: "Trips", what: "posted a trip", title: "[CITY]", sub: "[N] days in [MONTH]", items: ["[DAY 1 HIGHLIGHT]", "[DAY 2 HIGHLIGHT]", "[DAY 3 HIGHLIGHT]"] },

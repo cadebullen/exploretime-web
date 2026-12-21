@@ -1,5 +1,6 @@
 "use client";
 
+import { useIsClient, useStored } from "@/lib/useClient";
 import { useEffect, useMemo, useState } from "react";
 import PageShell from "@/components/PageShell";
 import AirportField from "@/components/AirportField";
@@ -91,8 +92,9 @@ function AddFlight({ trip, onAdd, onCancel }) {
 // also offers prefilled links to booking sites. ExploreTime doesn't sell
 // tickets.
 export default function FlightsPage() {
-  const [trips, setTrips] = useState([]);
-  const [saved, setSaved] = useState({}); // trip id -> flights
+  const upcoming = () => getTrips().filter((t) => new Date(t.endDate) >= new Date(Date.now() - 86400000));
+  const [trips] = useStored(upcoming, [], []);
+  const [saved, setSaved] = useStored(() => Object.fromEntries(upcoming().map((t) => [t.id, getTripData(t, "flights", [])])), [], {}); // trip id -> flights
   const [adding, setAdding] = useState(null); // trip id
   const [form, setForm] = useState({ from: null, to: null, depart: "", ret: "", adults: 1 });
   const [forTrip, setForTrip] = useState(null);
@@ -101,33 +103,52 @@ export default function FlightsPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [filters, setFilters] = useState({ stops: "any", leaves: "any", airline: "all", sort: "price" });
-  const [currency, setCurrency] = useState("USD");
+  const [currency] = useStored(getHomeCurrency, [], "USD");
 
-  useEffect(() => {
-    setCurrency(getHomeCurrency());
-    const list = getTrips().filter((t) => new Date(t.endDate) >= new Date(Date.now() - 86400000));
-    setTrips(list);
-    setSaved(Object.fromEntries(list.map((t) => [t.id, getTripData(t, "flights", [])])));
-    try {
-      const home = JSON.parse(localStorage.getItem(HOME_AIRPORT_KEY) ?? "null");
-      if (home) setForm((f) => ({ ...f, from: home }));
-    } catch {}
-    const t = getActiveTrip();
-    if (t && list.some((x) => x.id === t.id)) pickTrip(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  // The city airport code for a trip's destination fills "To".
+  const lookupCity = (t) =>
+    cachedJson(`/api/flights/places?term=${encodeURIComponent(city(t))}`, { ttl: TTL.day })
+      .then((data) => {
+        const best = (data.places ?? []).find((p) => p.type === "city") ?? data.places?.[0];
+        if (best) setForm((f) => ({ ...f, to: best }));
+      })
+      .catch(() => {});
 
   // Fills the search for a trip: its dates, and its city as the destination.
-  const pickTrip = async (t) => {
+  const pickTrip = (t) => {
     setForTrip(t.id);
     setResult(null);
     setForm((f) => ({ ...f, depart: isoDay(t.startDate), ret: isoDay(t.endDate) }));
-    try {
-      const data = await cachedJson(`/api/flights/places?term=${encodeURIComponent(city(t))}`, { ttl: TTL.day });
-      const best = (data.places ?? []).find((p) => p.type === "city") ?? data.places?.[0];
-      if (best) setForm((f) => ({ ...f, to: best }));
-    } catch {}
+    lookupCity(t);
   };
+
+  // First visit in the browser: your home airport, and the trip you were
+  // last looking at.
+  const isClient = useIsClient();
+  const [started, setStarted] = useState(false);
+  const [startTrip, setStartTrip] = useState(null);
+  if (isClient && !started) {
+    setStarted(true);
+    let home = null;
+    try {
+      home = JSON.parse(localStorage.getItem(HOME_AIRPORT_KEY) ?? "null");
+    } catch {}
+    const t = getActiveTrip();
+    const active = t && upcoming().some((x) => x.id === t.id) ? t : null;
+    setForm((f) => ({
+      ...f,
+      ...(home ? { from: home } : {}),
+      ...(active ? { depart: isoDay(active.startDate), ret: isoDay(active.endDate) } : {}),
+    }));
+    if (active) {
+      setForTrip(active.id);
+      setStartTrip(active);
+    }
+  }
+  useEffect(() => {
+    if (startTrip) lookupCity(startTrip);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [startTrip]);
 
   const saveFlights = (t, list) => {
     setSaved((s) => ({ ...s, [t.id]: list }));

@@ -27,12 +27,15 @@ function Budget({ trip, days }) {
   const [form, setForm] = useState({ amount: "", currency: local, category: CATEGORIES[0], what: "", paidBy: "you", split: true });
   const [budgetText, setBudgetText] = useState("");
 
-  useEffect(() => {
+  // Load this trip's budget (again when the trip or home currency changes).
+  const [loadedFor, setLoadedFor] = useState(null);
+  if (loadedFor?.trip !== trip || loadedFor?.home !== home) {
+    setLoadedFor({ trip, home });
     const d = getTripData(trip, "budget", { budget: null, budgetCurrency: home, expenses: [] });
     setData(d);
     setBudgetText(d.budget ? String(d.budget) : "");
     setPeople(getTravelers(trip).filter((p) => p.status !== "invited"));
-  }, [trip, home]);
+  }
 
   useEffect(() => {
     if (local === home) return;

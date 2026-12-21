@@ -48,7 +48,12 @@ export default function SharedTripPage() {
 
   const summary = useMemo(() => summarize(reviews, data?.trip.owner_id), [reviews, data]);
   const mine = (itemId) => reviews.find((r) => r.author_id === user?.id && (r.trip_item_id ?? null) === itemId);
-  useEffect(() => setPlanNote(mine(null)?.body ?? ""), [reviews, user]); // eslint-disable-line react-hooks/exhaustive-deps
+  // Your own note on the plan fills the box when reviews (re)load.
+  const [noteFrom, setNoteFrom] = useState(null);
+  if (noteFrom !== reviews) {
+    setNoteFrom(reviews);
+    setPlanNote(mine(null)?.body ?? "");
+  }
 
   if (!configured || data === null) {
     return (

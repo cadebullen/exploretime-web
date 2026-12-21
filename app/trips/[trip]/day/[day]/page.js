@@ -1,5 +1,6 @@
 "use client";
 
+import { useKeyed } from "@/lib/useClient";
 import { cachedJson, TTL } from "@/lib/apiCache";
 import { useEffect, useMemo, useState } from "react";
 import { useParams, useRouter } from "next/navigation";
@@ -55,13 +56,11 @@ export default function DayDetailsPage() {
   const [sharing, setSharing] = useState(false);
   const [travel, setTravel] = useState({ travelMode: "BEST", legModes: {} });
   const [plannedCounts, setPlannedCounts] = useState({}); // day number -> stops
-  const [dayWeather, setDayWeather] = useState(undefined); // undefined = loading, null = no forecast
+
   const [weatherTry, setWeatherTry] = useState(0); // bumped by "Try again"
   const [plannedElsewhere, setPlannedElsewhere] = useState({}); // place id -> [day numbers]
   const [profile, setProfile] = useState(null);
-  const [places, setPlaces] = useState([]);
-  const [placesLoading, setPlacesLoading] = useState(false);
-  const [placesError, setPlacesError] = useState(null);
+
 
   const { supabase, user } = useAuth();
   const [suggestedIds, setSuggestedIds] = useState(() => new Set());
@@ -136,64 +135,47 @@ export default function DayDetailsPage() {
     return days[dayNumber - 1] ?? null;
   }, [days, dayNumber]);
 
-  // Keep this day's count in the tabs up to date.
-  useEffect(() => {
-    if (Number.isInteger(dayNumber)) {
-      setPlannedCounts((c) => ({ ...c, [dayNumber]: saved.length }));
-    }
-  }, [saved.length, dayNumber]);
+  // Day tabs show this day's live count.
+  const tabCounts = Number.isInteger(dayNumber) ? { ...plannedCounts, [dayNumber]: saved.length } : plannedCounts;
 
   // Weather for this day: the forecast when it's close enough, otherwise
   // typical weather for the date from past years.
+  const here = trip ? cityForDay(trip, dayNumber) : null;
+  const weatherQuery = trip && selectedDay ? new URLSearchParams({ date: dayKey(selectedDay.date), ...(here.placeId ? { placeId: here.placeId } : {}) }).toString() : null;
+  const weatherKey = weatherQuery && `${weatherQuery}#${weatherTry}`;
+  const [dayWeather, setWeatherFor] = useKeyed(weatherKey, undefined); // undefined = loading, null = no forecast
   useEffect(() => {
-    if (!trip || !selectedDay) return;
+    if (!weatherKey) return;
     let cancelled = false;
-    setDayWeather(undefined);
-    const params = new URLSearchParams({ date: dayKey(selectedDay.date) });
-    const here = cityForDay(trip, dayNumber);
-    if (here.placeId) params.set("placeId", here.placeId);
-    cachedJson(`/api/day-weather?${params}`, { ttl: TTL.long })
-      .then((d) => !cancelled && setDayWeather(d.error ? null : d))
-      .catch(() => !cancelled && setDayWeather(null));
+    cachedJson(`/api/day-weather?${weatherQuery}`, { ttl: TTL.long })
+      .then((d) => !cancelled && setWeatherFor(weatherKey, d.error ? null : d))
+      .catch(() => !cancelled && setWeatherFor(weatherKey, null));
     return () => {
       cancelled = true;
     };
-  }, [trip, selectedDay, weatherTry]);
+  }, [weatherKey, weatherQuery, setWeatherFor]);
 
-  // Real places for the trip's destination, based on the chosen interests.
+  // Real places for the day's city, based on the chosen interests.
   const interestsKey = (profile?.interests ?? []).join(",");
+  const placesQuery =
+    trip && profile ? new URLSearchParams({ city: here.name, interests: interestsKey, ...(here.placeId ? { placeId: here.placeId } : {}) }).toString() : null;
+  const [placesResult, setPlacesFor] = useKeyed(placesQuery, null); // { places } | { error }
+  const places = placesResult?.places ?? [];
+  const placesLoading = Boolean(placesQuery) && !placesResult;
+  const placesError = placesResult?.error ?? null;
   useEffect(() => {
-    if (!trip || !profile) return;
+    if (!placesQuery) return;
     let cancelled = false;
-    const here = cityForDay(trip, dayNumber);
-    const params = new URLSearchParams({
-      city: here.name,
-      interests: interestsKey,
-    });
-    if (here.placeId) params.set("placeId", here.placeId);
-
-    setPlacesLoading(true);
-    setPlacesError(null);
-    cachedJson(`/api/recommendations?${params}`, { ttl: TTL.long })
+    cachedJson(`/api/recommendations?${placesQuery}`, { ttl: TTL.long })
       .then((d) => {
         if (cancelled) return;
-        if (d.error) {
-          setPlaces([]);
-          setPlacesError(d.error);
-        } else {
-          setPlaces(d.places ?? []);
-        }
+        setPlacesFor(placesQuery, d.error ? { places: [], error: d.error } : { places: d.places ?? [] });
       })
-      .catch(() => {
-        if (!cancelled) setPlacesError("Couldn't reach the server.");
-      })
-      .finally(() => {
-        if (!cancelled) setPlacesLoading(false);
-      });
+      .catch(() => !cancelled && setPlacesFor(placesQuery, { places: [], error: "Couldn't reach the server." }));
     return () => {
       cancelled = true;
     };
-  }, [trip, profile, interestsKey]);
+  }, [placesQuery, setPlacesFor]);
 
   const toggleSave = (place) => {
     if (!trip || !selectedDay) return;
@@ -524,7 +506,7 @@ export default function DayDetailsPage() {
             {days.map((d, i) => {
               const n = i + 1;
               const active = n === dayNumber;
-              const count = plannedCounts[n] ?? 0;
+              const count = tabCounts[n] ?? 0;
               return (
                 <Link
                   key={n}

@@ -32,10 +32,11 @@ function mapsUrl(points, travelmode) {
 export default function GettingAroundCard({ start = null, stops = [], imperial = false }) {
   const points = [start?.location, ...stops.map((s) => s.location)].filter((p) => p && Number.isFinite(p.lat) && Number.isFinite(p.lng));
   const key = points.map((p) => `${p.lat.toFixed(5)},${p.lng.toFixed(5)}`).join(";");
-  const [totals, setTotals] = useState({}); // mode -> { sec, meters } | null
+  const [state, setState] = useState({ key: null, totals: {} });
+  const totals = state.key === key ? state.totals : {}; // mode -> { sec, meters } | null
+  const setTotals = (fn) => setState((s) => ({ key, totals: fn(s.key === key ? s.totals : {}) }));
 
   useEffect(() => {
-    setTotals({});
     if (points.length < 2) return;
     let cancelled = false;
     MODES.forEach(([mode]) => {

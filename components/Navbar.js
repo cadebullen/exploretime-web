@@ -6,6 +6,7 @@ import { useEffect, useState } from "react";
 import TempToggle from "@/components/TempToggle";
 import ThemeToggle from "@/components/ThemeToggle";
 import AccountMenu from "@/components/AccountMenu";
+import NotificationBell from "@/components/NotificationBell";
 
 // Site header from the design: navy in both themes, display-type logo, main
 // links with a marigold underline on the current page, search, and the guest
@@ -24,8 +25,11 @@ export default function Navbar() {
   const router = useRouter();
   const [q, setQ] = useState("");
 
-  const [open, setOpen] = useState(false);
-  useEffect(() => setOpen(false), [pathname]);
+  // The phone menu closes when the page changes: it's open only for the
+  // page it was opened on.
+  const [openOn, setOpenOn] = useState(null);
+  const open = openOn === pathname;
+  const setOpen = (v) => setOpenOn((cur) => ((typeof v === "function" ? v(cur === pathname) : v) ? pathname : null));
   useEffect(() => {
     if (!open) return;
     const onKey = (e) => e.key === "Escape" && setOpen(false);
@@ -107,11 +111,13 @@ export default function Navbar() {
           </Link>
           <TempToggle />
           <ThemeToggle />
+          <NotificationBell />
           <AccountMenu />
         </div>
 
         {/* Phones and tablets: theme toggle and a menu button */}
         <div className="ml-auto flex items-center gap-2 xl:hidden">
+          <NotificationBell />
           <ThemeToggle />
           <button
             type="button"

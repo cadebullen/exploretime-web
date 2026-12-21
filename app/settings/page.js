@@ -1,8 +1,11 @@
 "use client";
 
+import { useStored } from "@/lib/useClient";
 import { useEffect, useState } from "react";
 import PageShell from "@/components/PageShell";
-import { NOTIFY, useNotifyPrefs, getDefaultVisibility, saveDefaultVisibility } from "@/lib/notifyPrefs";
+import { NOTIFY, usePrefs } from "@/lib/notifyPrefs";
+import { NOTIFICATION_KINDS } from "@/lib/notifications";
+import { deleteAccount } from "@/lib/account";
 import { useTempUnit } from "@/lib/units";
 import { useTheme, setTheme } from "@/lib/useTheme";
 import { getHomeCurrency, setHomeCurrency } from "@/lib/prefs";
@@ -29,13 +32,12 @@ function SignOutButton() {
 // Account: your profile, where your trips are saved, and signing out.
 function AccountSection() {
   const { configured, user, profile } = useAuth();
-  const [sync, setSync] = useState(null);
+  const [sync, setSync] = useStored(getSyncStatus, [], null);
   useEffect(() => {
-    setSync(getSyncStatus());
     const on = (e) => setSync(e.detail);
     window.addEventListener(SYNC_EVENT, on);
     return () => window.removeEventListener(SYNC_EVENT, on);
-  }, []);
+  }, [setSync]);
 
   if (!configured) {
     return (
@@ -71,6 +73,7 @@ function AccountSection() {
       </p>
       {profile && <ProfileForm />}
       <SignOutButton />
+      <DeleteAccount />
     </section>
   );
 }
@@ -103,15 +106,10 @@ function Segmented({ label, options, value, onChange }) {
 export default function SettingsPage() {
   const [unit, setUnit] = useTempUnit();
   const theme = useTheme();
-  const [currency, setCurrency] = useState("USD");
+  const [currency, setCurrency] = useStored(getHomeCurrency, [], "USD");
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [tripCount, setTripCount] = useState(0);
+  const [tripCount] = useStored(() => getTrips().length, [], 0);
   const signedIn = Boolean(useAuth().user);
-
-  useEffect(() => {
-    setCurrency(getHomeCurrency());
-    setTripCount(getTrips().length);
-  }, []);
 
   const exportAll = () => {
     const data = Object.fromEntries(Object.keys(localStorage).map((k) => [k, localStorage.getItem(k)]));
@@ -129,6 +127,7 @@ export default function SettingsPage() {
     ["account", "Account"],
     ["notif", "Notifications"],
     ["privacy", "Privacy"],
+    ["legal", "Privacy policy and terms"],
   ];
 
   return (
@@ -224,44 +223,156 @@ export default function SettingsPage() {
 
           <NotifySection />
           <PrivacySection />
+          <section id="legal" className={`${card} scroll-mt-28`}>
+            <h2 className={h2}>Privacy policy and terms</h2>
+            <p className="mt-2 flex flex-wrap gap-x-5 gap-y-2">
+              <Link href="/privacy" className="font-semibold text-link">Privacy policy</Link>
+              <Link href="/terms" className="font-semibold text-link">Terms of service</Link>
+            </p>
+          </section>
         </div>
       </div>
     </PageShell>
   );
 }
 
+// Delete account: everything in the account, with a typed confirmation.
+function DeleteAccount() {
+  const { supabase } = useAuth();
+  const [open, setOpen] = useState(false);
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const ready = typed.trim().toLowerCase() === "delete";
+
+  const go = async (e) => {
+    e.preventDefault();
+    if (!ready) return;
+    setBusy(true);
+    setError(null);
+    try {
+      await deleteAccount(supabase);
+      window.location.assign("/");
+    } catch (err) {
+      setError(err.message);
+      setBusy(false);
+    }
+  };
+
+  if (!open) {
+    return (
+      <div className="border-t border-line pt-5">
+        <button type="button" onClick={() => setOpen(true)} className="font-semibold text-danger underline">
+          Delete account
+        </button>
+      </div>
+    );
+  }
+  return (
+    <form onSubmit={go} className="space-y-3 rounded-md border-2 border-danger p-5">
+      <h3 className="text-lg font-bold text-danger">Delete your account</h3>
+      <p>
+        This deletes your account and everything in it: your trips, plans, posts, comments, likes, ratings and who you follow.
+        You&apos;ll be taken off trips others shared with you. It can&apos;t be undone.
+      </p>
+      <p className="text-ink-muted">Want a copy first? Use Download everything above.</p>
+      <label className="flex flex-col gap-1.5 font-semibold">
+        Type delete to confirm
+        <input value={typed} onChange={(e) => setTyped(e.target.value)} autoComplete="off" className={`${input} max-w-xs font-normal`} />
+      </label>
+      {error && (
+        <p role="alert" className="font-semibold text-danger">
+          {error}
+        </p>
+      )}
+      <div className="flex flex-wrap gap-3">
+        <button type="submit" disabled={!ready || busy} className="min-h-11 rounded-full bg-danger px-5 font-bold text-white disabled:opacity-50">
+          {busy ? "Deleting…" : "Delete my account"}
+        </button>
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false);
+            setTyped("");
+          }}
+          className={btnOutline}
+        >
+          Cancel
+        </button>
+      </div>
+    </form>
+  );
+}
+
+function Toggle({ checked, onChange, title, help, disabled = false }) {
+  return (
+    <label className={`flex min-h-11 cursor-pointer items-start gap-3 py-3 ${disabled ? "opacity-50" : ""}`}>
+      <input type="checkbox" checked={checked} disabled={disabled} onChange={(e) => onChange(e.target.checked)} className="mt-0.5 h-5 w-5 accent-[var(--lagoon)]" />
+      <span>
+        <strong className="block">{title}</strong>
+        {help && <span className="text-sm text-ink-muted">{help}</span>}
+      </span>
+    </label>
+  );
+}
+
 function NotifySection() {
-  const [prefs, setPrefs] = useNotifyPrefs();
+  const { supabase, user } = useAuth();
+  const [prefs, change] = usePrefs(supabase, user);
+  const [error, setError] = useState(null);
+  const save = (c) => change(c).then(() => setError(null), () => setError("Couldn't save that to your account. Try again."));
+  const kinds = user ? NOTIFY : NOTIFY.filter(([k]) => ["tripSoon", "toBook", "rateTrip"].includes(k));
+
   return (
     <section id="notif" className={`${card} scroll-mt-28`}>
       <h2 className={h2}>Notifications</h2>
-      <p className="mt-1 text-ink-muted">What shows on your Notifications page. Saved in this browser.</p>
-      <ul className="mt-3">
-        {NOTIFY.map(([key, title, help]) => (
-          <li key={key} className="border-t border-line">
-            <label className="flex min-h-11 cursor-pointer items-start gap-3 py-3">
-              <input
-                type="checkbox"
-                checked={prefs[key]}
-                onChange={(e) => setPrefs({ ...prefs, [key]: e.target.checked })}
-                className="mt-0.5 h-5 w-5 accent-[var(--lagoon)]"
-              />
-              <span>
-                <strong className="block">{title}</strong>
-                {help && <span className="text-sm text-ink-muted">{help}</span>}
-              </span>
-            </label>
-          </li>
-        ))}
-      </ul>
-      <p className="mt-2 text-sm text-ink-muted">ExploreTime doesn&apos;t send emails or phone alerts.</p>
+      {!prefs ? (
+        <p className="mt-2 text-ink-muted">Loading…</p>
+      ) : (
+        <>
+          <h3 className="mt-4 font-bold">On your Notifications page</h3>
+          <ul className="mt-1">
+            {kinds.map(([key, title, help]) => (
+              <li key={key} className="border-t border-line">
+                <Toggle checked={prefs.page[key]} title={title} help={help} onChange={(v) => save({ page: { ...prefs.page, [key]: v } })} />
+              </li>
+            ))}
+          </ul>
+
+          {user && prefs.email && (
+            <>
+              <h3 className="mt-6 font-bold">By email</h3>
+              <p className="text-sm text-ink-muted">
+                To {user.email}. One email per notification you haven&apos;t already seen in the app.
+              </p>
+              <ul className="mt-1">
+                <li className="border-t border-line">
+                  <Toggle checked={prefs.email.enabled} title="Send me emails" onChange={(v) => save({ email: { enabled: v } })} />
+                </li>
+                {NOTIFICATION_KINDS.map(([kind, title]) => (
+                  <li key={kind} className="border-t border-line pl-8">
+                    <Toggle checked={Boolean(prefs.email[kind])} disabled={!prefs.email.enabled} title={title} onChange={(v) => save({ email: { [kind]: v } })} />
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {!user && <p className="mt-3 text-sm text-ink-muted">Saved in this browser. Log in to get notifications from other travelers, in the app or by email.</p>}
+          {error && (
+            <p role="alert" className="mt-2 font-semibold text-danger">
+              {error}
+            </p>
+          )}
+        </>
+      )}
     </section>
   );
 }
 
 function PrivacySection() {
-  const [vis, setVis] = useState("private");
-  useEffect(() => setVis(getDefaultVisibility()), []);
+  const { supabase, user } = useAuth();
+  const [prefs, change] = usePrefs(supabase, user);
+  const vis = prefs?.defaultVisibility ?? "private";
   return (
     <section id="privacy" className={`${card} scroll-mt-28`}>
       <h2 className={h2}>Privacy</h2>
@@ -275,17 +386,16 @@ function PrivacySection() {
                 name="default-vis"
                 value={value}
                 checked={vis === value}
-                onChange={() => {
-                  setVis(value);
-                  saveDefaultVisibility(value);
-                }}
+                onChange={() => change({ defaultVisibility: value }).catch(() => {})}
                 className="h-5 w-5 accent-[var(--lagoon)]"
               />
               <span className="font-semibold">{text}</span>
             </label>
           ))}
         </div>
-        <p className="mt-2 text-sm text-ink-muted">You can change any trip later with Share. Shared trips show the plan, never your budget, bookings or notes.</p>
+        <p className="mt-2 text-sm text-ink-muted">
+          {user ? "Saved to your account. " : "Saved in this browser. "}You can change any trip later with Share. Shared trips show the plan, never your budget, bookings or notes.
+        </p>
       </fieldset>
     </section>
   );

@@ -18,7 +18,12 @@ export default function AirportField({ id, label, value, onChange, placeholder, 
   const [error, setError] = useState(null);
   const timer = useRef(null);
 
-  useEffect(() => setText(placeLabel(value)), [value]);
+  // A new value from outside replaces what's typed.
+  const [shownValue, setShownValue] = useState(value);
+  if (value !== shownValue) {
+    setShownValue(value);
+    setText(placeLabel(value));
+  }
 
   const search = (term) => {
     clearTimeout(timer.current);

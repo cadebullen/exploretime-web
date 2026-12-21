@@ -40,6 +40,11 @@ export default function AuthPage({ mode, children }) {
                   : "Use the same option you signed up with."}
               </p>
               {children}
+              <p className="mt-5 text-sm text-ink-muted">
+                By {signup ? "creating an account" : "logging in"} you agree to the{" "}
+                <Link href="/terms" className="font-semibold text-link">terms of service</Link> and{" "}
+                <Link href="/privacy" className="font-semibold text-link">privacy policy</Link>.
+              </p>
             </>
           ) : (
             <>

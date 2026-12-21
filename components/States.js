@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useIsClient } from "@/lib/useClient";
+
+import { useState } from "react";
 import Link from "next/link";
 import { useAuth } from "@/components/AuthProvider";
 import { btnPrimary } from "@/lib/ui";
@@ -56,21 +58,16 @@ export function LoadingTripPage() {
 // accounts are on. Hidden for the rest of the visit once dismissed.
 export function DeviceOnlyBanner({ city }) {
   const { configured, loading, user } = useAuth();
-  const [hidden, setHidden] = useState(true);
-  useEffect(() => {
-    try {
-      setHidden(sessionStorage.getItem("hideDeviceOnly") === "1");
-    } catch {
-      setHidden(false);
-    }
-  }, []);
-  if (!configured || loading || user || hidden) return null;
+  const [hidden, setHidden] = useState(false);
+  const isClient = useIsClient();
+  const dismissed = hidden || (isClient && readDismissed());
+  if (!configured || loading || user || dismissed) return null;
   return (
     <div role="note" className="mb-8 flex flex-wrap items-center gap-3 rounded-md bg-marigold-tint px-4 py-3.5">
       <p className="min-w-0 flex-1">
         Your {city} plan is only on this device. Create an account to keep it and open it anywhere.
       </p>
-      <Link href={`/signup?next=${typeof window === "undefined" ? "/trips" : encodeURIComponent(window.location.pathname)}`} className={btnPrimary}>
+      <Link href={`/signup?next=${isClient ? encodeURIComponent(window.location.pathname) : "/trips"}`} className={btnPrimary}>
         Create account
       </Link>
       <button
@@ -87,4 +84,12 @@ export function DeviceOnlyBanner({ city }) {
       </button>
     </div>
   );
+}
+
+function readDismissed() {
+  try {
+    return sessionStorage.getItem("hideDeviceOnly") === "1";
+  } catch {
+    return false;
+  }
 }

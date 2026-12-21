@@ -31,6 +31,14 @@ export default function Footer() {
       </div>
       <div className="mx-auto flex max-w-[1280px] min-[1800px]:max-w-[1600px] flex-wrap justify-between gap-3 border-t border-[#2B3E5C] px-4 sm:px-8 pb-7 pt-4 text-sm">
         <span>© {new Date().getFullYear()} ExploreTime</span>
+        <span className="flex gap-5">
+          <Link href="/privacy" className="text-[#C7D2DD] underline hover:text-[#F1F4F2]">
+            Privacy policy
+          </Link>
+          <Link href="/terms" className="text-[#C7D2DD] underline hover:text-[#F1F4F2]">
+            Terms of service
+          </Link>
+        </span>
       </div>
     </footer>
   );

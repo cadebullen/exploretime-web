@@ -73,13 +73,9 @@ export default function SuggestionsPanel({ trip, days, currentKey, saved = [], m
   const [edit, setEdit] = useState({ stopId: "", timeBlock: "", fixedTime: "", note: "" });
   const [sent, setSent] = useState(null);
 
-  const load = useCallback(async () => {
-    if (!supabase || !tripId) return;
-    try {
-      setList(await listSuggestions(supabase, tripId));
-    } catch (e) {
-      setError(friendlyError(e));
-    }
+  const load = useCallback(() => {
+    if (!supabase || !tripId) return Promise.resolve();
+    return listSuggestions(supabase, tripId).then(setList, (e) => setError(friendlyError(e)));
   }, [supabase, tripId]);
 
   useEffect(() => {

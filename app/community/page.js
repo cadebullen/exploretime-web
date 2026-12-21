@@ -1,5 +1,6 @@
 "use client";
 
+import { useStored } from "@/lib/useClient";
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import PageShell from "@/components/PageShell";
@@ -15,11 +16,10 @@ const PAGE = 20;
 
 function Composer({ onPosted }) {
   const { supabase, user } = useAuth();
-  const [trips, setTrips] = useState([]);
   const [form, setForm] = useState({ body: "", tag: "trip", tripId: "", destination: "" });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  useEffect(() => setTrips(getTrips()), []);
+  const [trips] = useStored(getTrips, [], []);
   const trip = trips.find((t) => t.id === form.tripId);
 
   const post = async (e) => {
@@ -100,7 +100,11 @@ export default function CommunityPage() {
   const [scope, setScope] = useState("everyone"); // everyone | following
   const [destination, setDestination] = useState("");
   const [query, setQuery] = useState("");
-  const [posts, setPosts] = useState(null);
+  // Posts for the current filters; null while they load.
+  const filterKey = JSON.stringify([tag, scope, query, user?.id ?? null]);
+  const [feedState, setFeedState] = useState({ key: null, posts: null });
+  const posts = feedState.key === filterKey ? feedState.posts : null;
+  const setPosts = (fn) => setFeedState((st) => ({ key: filterKey, posts: fn(st.key === filterKey ? st.posts : null) }));
   const [more, setMore] = useState(false);
   const [error, setError] = useState(null);
   const [composing, setComposing] = useState(false);
@@ -108,7 +112,8 @@ export default function CommunityPage() {
   const load = useCallback(
     async (before = null) => {
       if (!supabase) return;
-      setError(null);
+      const key = filterKey;
+      const put = (fn) => setFeedState((st) => ({ key, posts: fn(st.key === key ? st.posts : null) }));
       try {
         let authorIds = null;
         if (scope === "following" && user) {
@@ -116,19 +121,19 @@ export default function CommunityPage() {
           authorIds = (data ?? []).map((f) => f.followee_id);
         }
         const page = await feed(supabase, { tag, destination: query || null, authorIds, before, limit: PAGE });
-        setPosts((list) => (before ? [...(list ?? []), ...page] : page));
+        put((list) => (before ? [...(list ?? []), ...page] : page));
         setMore(page.length === PAGE);
+        setError(null);
       } catch (err) {
         console.error("[Feed]", err?.message);
         setError("Couldn't load posts. Try again in a moment.");
-        setPosts((list) => list ?? []);
+        put((list) => list ?? []);
       }
     },
-    [supabase, tag, scope, query, user],
+    [supabase, tag, scope, query, user, filterKey],
   );
 
   useEffect(() => {
-    setPosts(null);
     load();
   }, [load]);
 

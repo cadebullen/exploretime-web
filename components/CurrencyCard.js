@@ -1,5 +1,6 @@
 "use client";
 
+import { useKeyed } from "@/lib/useClient";
 import { cachedJson, TTL } from "@/lib/apiCache";
 import { useEffect, useState } from "react";
 import { getCurrencyForCity } from "@/lib/utils";
@@ -14,39 +15,40 @@ export default function CurrencyCard({ destination, defaultFrom = null, onRate }
   const [from, setFrom] = useState(() => defaultFrom ?? getHomeCurrency());
   const [to, setTo] = useState(local);
   const [amount, setAmount] = useState("50");
-  const [rate, setRate] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(false);
+  // A different destination resets "to" to its currency.
+  const [forDestination, setForDestination] = useState(destination);
+  if (destination !== forDestination) {
+    setForDestination(destination);
+    setTo(local);
+  }
+
+  const pair = from && to && from !== to ? `${from}|${to}` : null;
+  const [result_, setFor] = useKeyed(pair, null); // { rate } | { failed: true } | null while loading
+  const rate = result_?.rate ?? null;
+  const failed = Boolean(result_?.failed);
+  const loading = Boolean(pair) && result_ === null;
 
   useEffect(() => {
-    setTo(getCurrencyForCity(destination));
-  }, [destination]);
-
-  useEffect(() => {
-    setRate(null);
-    setFailed(false);
-    if (!from || !to || from === to) {
+    if (!pair) {
       onRate?.(null);
       return;
     }
     let cancelled = false;
-    setLoading(true);
     cachedJson(`/api/currency?from=${from}&to=${to}`, { ttl: TTL.medium })
       .then((d) => {
         if (cancelled) return;
         if (d.rate) {
-          setRate(d.rate);
+          setFor(pair, { rate: d.rate });
           onRate?.({ from, to, rate: d.rate });
-        } else setFailed(true);
+        } else setFor(pair, { failed: true });
       })
-      .catch(() => !cancelled && setFailed(true))
-      .finally(() => !cancelled && setLoading(false));
+      .catch(() => !cancelled && setFor(pair, { failed: true }));
     return () => {
       cancelled = true;
     };
     // onRate is a notification only
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [from, to]);
+  }, [pair]);
 
   const field = "rounded-sm border border-field-border bg-surface px-3 py-2.5 text-base text-ink";
   const result =

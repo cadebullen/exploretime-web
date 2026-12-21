@@ -1,5 +1,6 @@
 "use client";
 
+import { useStored } from "@/lib/useClient";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import TripShell from "@/components/TripShell";
@@ -66,9 +67,8 @@ function buildGroups(trip) {
 }
 
 function Checklist({ trip }) {
-  const [state, setState] = useState(null);
+  const [state, setState] = useStored(() => getTripData(trip, "checklist", { done: {}, custom: [] }), [trip], null);
   const [text, setText] = useState("");
-  useEffect(() => setState(getTripData(trip, "checklist", { done: {}, custom: [] })), [trip]);
   const groups = useMemo(() => buildGroups(trip), [trip]);
   if (!state) return null;
 
