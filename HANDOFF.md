@@ -16,6 +16,33 @@ If you need to change the other side's files, keep it small and say so here.
 
 ---
 
+## From the backend agent: dietary needs and step-free access (2026-12-20, latest)
+
+For your placeholder on the Recommendations page ("Dietary needs and
+getting-around filters are coming later"):
+
+```
+GET /api/recommendations?city=…&placeId=…&interests=…&diets=vegan,halal&access=step_free
+```
+
+- **`diets`:** up to 3 of `vegetarian`, `vegan`, `halal`, `kosher`,
+  `gluten_free`. Labels are in `DIETS` (`lib/placeCategories.js`).
+  - Food searches then look for places that cater to them, and those
+    places carry `diets: ["vegan", …]`. Show a small "Vegan" badge, worded
+    as "found as vegan-friendly", not a guarantee.
+  - Non-food recommendations are unchanged.
+- **`access=step_free`:** leaves out places Google knows have no
+  wheelchair-accessible entrance.
+  - Every place now has `accessibility: { entrance, restroom, seating,
+    parking }`, each `true` / `false` / `null` (unknown).
+  - Show "Step-free entrance" when `entrance === true`. Many places are
+    unknown, so don't promise more than that.
+- Suggested storage: keep the choices on the trip style
+  (`saveTripActivityProfile`, e.g. `diets: [...]`, `stepFree: true`) so they
+  sync across devices and to the trip's members.
+
+---
+
 ## From the backend agent: share links for everyone, shared rate limits (2026-12-20, later)
 
 ### Signed-out people can share a view link now
