@@ -51,6 +51,17 @@ most of these; this is what changes when it gets a real address.
       → SMTP Settings. Supabase's built-in sender only sends a few emails an
       hour, which isn't enough for magic-link sign-ins.
 - [ ] Customize the sign-in email template (Authentication → Email Templates).
+- [ ] Notification emails (someone suggested a change, joined your trip, …):
+      in Resend, verify your domain, create an API key, then set
+      `RESEND_API_KEY` and `EMAIL_FROM` (e.g. `ExploreTime
+      <notifications@yourdomain.com>`) in Vercel. Until then, notifications
+      only show in the app.
+- [ ] Set `CRON_SECRET` (any long random string) in Vercel. The daily job in
+      `vercel.json` uses it to send any emails that were missed and to clear
+      out old data (year-old notifications, old error reports, expired view
+      links).
+- [ ] Set `NEXT_PUBLIC_SITE_URL` to the live address, so links in emails
+      point to it.
 
 ## 5. Flights: fares
 
@@ -69,8 +80,14 @@ Airport search and booking-site links already work without this.
 - [ ] Try the whole flow on the live site in a private window: sign up,
       create a trip, plan a day, open it on a second device, share it, sign
       out.
-- [ ] Privacy policy and terms pages (sign-in with Google and storing trips
-      means you're handling personal data).
+- [ ] Privacy policy and terms: drafts are in `legal/`. Fill in every
+      [bracket] (your name or company, contact email, where the database is
+      hosted, governing law), have a lawyer review them, and check that
+      /privacy and /terms show them. Link both from the sign-up page and the
+      Google Auth Platform → Branding page.
+- [ ] Errors: after launch, look at Supabase → Table editor → `app_errors`
+      (sort by `count`) now and then. Nothing to set up.
+- [ ] GitHub → the repo → Actions: check the CI run on master is green.
 - [ ] Confirm `SUPABASE_SECRET_KEY` is set in Vercel, so the expensive
       routes' rate limits count across all servers (otherwise each server
       counts on its own).
