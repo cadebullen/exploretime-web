@@ -147,3 +147,44 @@ describe("/api/trip-weather", async () => {
     expect(res.status).toBe(400);
   });
 });
+
+describe("/api/recommendations: dietary needs and step-free access", async () => {
+  const { GET } = await import("@/app/api/recommendations/route");
+  const { clearServerCache } = await import("@/lib/serverCache");
+  const place = (id, entrance) => ({
+    id, displayName: { text: id }, location: { latitude: 38.7, longitude: -9.1 },
+    accessibilityOptions: entrance === undefined ? undefined : { wheelchairAccessibleEntrance: entrance },
+  });
+
+  it("steers food searches and adds one search per need", async () => {
+    clearServerCache();
+    const queries = [];
+    mockFetch((url, init) => {
+      if (!url.includes("searchText")) return { result: null };
+      const q = JSON.parse(init.body).textQuery;
+      queries.push(q);
+      if (q.startsWith("vegan restaurants")) return { places: [place("v1", true), place("both", null)] };
+      if (q.startsWith("halal restaurants")) return { places: [place("both", null)] };
+      return { places: [] };
+    });
+    const res = await GET(req("/api/recommendations?city=Lisbon&diets=vegan,halal,bogus"));
+    const { places } = await res.json();
+    expect(queries).toContain("vegan breakfast and brunch in Lisbon");
+    expect(queries).toContain("vegan restaurants in Lisbon");
+    expect(queries).toContain("halal restaurants in Lisbon");
+    expect(queries).toContain("top tourist attractions in Lisbon"); // non-food untouched
+    expect(queries.some((q) => q.includes("bogus"))).toBe(false);
+    expect(places.find((p) => p.id === "both").diets.sort()).toEqual(["halal", "vegan"]);
+    expect(places.find((p) => p.id === "v1").accessibility.entrance).toBe(true);
+  });
+
+  it("step-free leaves out places known to have steps, keeps unknown ones", async () => {
+    clearServerCache();
+    mockFetch((url) =>
+      url.includes("searchText") ? { places: [place("ok", true), place("steps", false), place("unknown")] } : { result: null });
+    const { places } = await (await GET(req("/api/recommendations?city=Porto&access=step_free"))).json();
+    const ids = places.map((p) => p.id).sort();
+    expect(ids).toEqual(["ok", "unknown"]);
+    expect(places.find((p) => p.id === "unknown").accessibility.entrance).toBeNull();
+  });
+});
