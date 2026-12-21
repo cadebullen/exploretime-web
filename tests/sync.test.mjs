@@ -692,3 +692,24 @@ test("sharing API sends the right requests", async () => {
 function requestSyncNow() {
   globalThis.dispatchEvent?.(new Event("exploretime:sync-now"));
 }
+
+test("a full sync downloads only the trips that changed", async () => {
+  const server = new FakeServer();
+  const { key, row } = await ownerTrip(server);
+  const dev = await online(server, "user-1");
+  server.calls.length = 0;
+  requestSyncNow();
+  await tick();
+  assert.equal(server.calls.includes("fetch_trips"), false, "nothing changed: only the list");
+
+  // Changed elsewhere (another device): this one is fetched and merged.
+  const other = server.trips.get(row.id);
+  other.trip_items = other.trip_items.slice(1);
+  other.updated_at = new Date(Date.parse(other.updated_at) + 1000).toISOString();
+  server.calls.length = 0;
+  requestSyncNow();
+  await tick();
+  assert.equal(server.calls.filter((c) => c === "fetch_trips").length, 1);
+  assert.equal(getDayActivities(getTrips()[0], key).length, 2);
+  dev.stop();
+});

@@ -251,6 +251,14 @@ export class FakeServer {
         if (table !== "trips") throw new Error(`unexpected table ${table}`);
         return {
           select: () => ({
+            in: async (col, ids) => {
+              server.calls.push("fetch_trips");
+              if (server.offline) return fail();
+              return {
+                data: ids.map((id) => server.trips.get(id)).filter((r) => r && server.roleOf(r.id, userId)).map(sortedRow),
+                error: null,
+              };
+            },
             eq: (col, val) => ({
               order: async () =>
                 server.offline ? fail() : { data: server.tripsOf(val).map(sortedRow), error: null },

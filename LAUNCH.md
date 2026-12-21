@@ -31,6 +31,10 @@ most of these; this is what changes when it gets a real address.
 - [ ] Database → Migrations: check that every file in `supabase/migrations/`
       has been applied (the GitHub integration applies them when they land on
       master).
+- [ ] Settings → JWT Keys: make sure the project signs with the new
+      asymmetric keys (ECC/RSA), not the legacy shared secret. With them, the
+      check on every page load happens on the server itself; with the legacy
+      secret it's an extra trip to Supabase on every page.
 - [ ] Run the Security and Performance advisors (Database → Advisors) and
       fix anything red.
 - [ ] Check the plan's limits (database size, monthly active users) against
