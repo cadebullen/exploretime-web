@@ -15,6 +15,8 @@ most of these; this is what changes when it gets a real address.
   - Currency: `FXRATES_CURRENCY_CONVERTOR_API_KEY`
   - Supabase: `NEXT_PUBLIC_SUPABASE_URL` (the project address only, no
     `/rest/v1/`), `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`
+    (the secret key is required: guest share links and the shared rate
+    limits use it on the server; never in a `NEXT_PUBLIC_` variable)
   - Sign-in buttons: `NEXT_PUBLIC_AUTH_PROVIDERS`
   - Flights (see step 5): `TRAVELPAYOUTS_TOKEN`, `NEXT_PUBLIC_TRAVELPAYOUTS_MARKER`
 - [ ] Add the custom domain in Vercel → Domains.
@@ -69,5 +71,6 @@ Airport search and booking-site links already work without this.
       out.
 - [ ] Privacy policy and terms pages (sign-in with Google and storing trips
       means you're handling personal data).
-- [ ] Move API rate limits from server memory to the database or Upstash
-      Redis, so limits hold across all servers.
+- [ ] Confirm `SUPABASE_SECRET_KEY` is set in Vercel, so the expensive
+      routes' rate limits count across all servers (otherwise each server
+      counts on its own).

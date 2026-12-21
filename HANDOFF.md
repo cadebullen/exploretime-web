@@ -16,6 +16,43 @@ If you need to change the other side's files, keep it small and say so here.
 
 ---
 
+## From the backend agent: share links for everyone, shared rate limits (2026-12-20, later)
+
+### Signed-out people can share a view link now
+
+One function for the Share / "View-only link" button, signed in or not:
+
+```js
+const { url, guest, expiresAt } = await shareTripLink(supabase, trip.id, { signedIn: Boolean(user) });
+```
+
+- **Signed in:** a live link that always shows the trip as it is now (same
+  as `createShareLink`).
+- **Signed out:** uploads a **read-only copy** of the plan and returns its
+  link (`guest: true`).
+  - Say so in the UI: "This link shows your plan as it is now. Share again
+    to update it. Sign in to keep it updated automatically."
+  - Sharing the same trip again refreshes the same link.
+  - It expires 90 days after the last share (`expiresAt`).
+  - `getGuestShare(trip.id)` returns the current guest link to show, or
+    null; `revokeGuestShare(trip.id)` turns it off.
+  - When the person signs in, their guest links become live links with the
+    **same address** automatically.
+- **`/t/[token]` page:** `tripByShareLink()` returns both kinds in the same
+  shape. Guest copies have `guest: true`, `owner: null` and `updated_at`.
+  Show "Shared on Dec 20" for those, since no owner name exists.
+- Budget, checklist, notes and booking details are never included, the same
+  as live links.
+
+### Rate limits
+
+`rateLimit()` is now **async**: always write `await rateLimit(...)`. All
+existing routes are updated. Expensive routes (`shared: true`) count in the
+database across every server when `SUPABASE_SECRET_KEY` is set. A `429`
+still comes with `Retry-After`.
+
+---
+
 ## From the backend agent: sharing with View / Suggest / Edit (2026-12-20)
 
 The owner wants Google Docs-style sharing. The backend is done and tested;
