@@ -22,7 +22,8 @@ const clone = (v) => (v === undefined ? undefined : jsonb(JSON.parse(JSON.string
 export class FakeServer {
   constructor() {
     this.trips = new Map(); // id -> row (with trip_days, trip_items, trip_data arrays)
-    this.channels = new Set();
+    this.members = []; // { trip_id, user_id, role }
+    this.channels = new Set(); // { listeners: [{ table, filter, handler }] }
     this.offline = false;
     this.calls = [];
     this.clock = Date.parse("2026-12-11T00:00:00Z");
@@ -37,8 +38,45 @@ export class FakeServer {
     return [...this.trips.values()].filter((t) => t.owner_id === userId);
   }
 
+  roleOf(tripId, userId) {
+    const t = this.trips.get(tripId);
+    if (!t) return null;
+    if (t.owner_id === userId) return "owner";
+    return this.members.find((m) => m.trip_id === tripId && m.user_id === userId)?.role ?? null;
+  }
+
+  // Sharing, as accept_invite / the owner's role changes would do it.
+  addMember(tripId, userId, role) {
+    this.members = this.members.filter((m) => !(m.trip_id === tripId && m.user_id === userId));
+    this.members.push({ trip_id: tripId, user_id: userId, role });
+    this.emitMember("INSERT", { trip_id: tripId, user_id: userId, role });
+  }
+
+  removeMember(tripId, userId) {
+    this.members = this.members.filter((m) => !(m.trip_id === tripId && m.user_id === userId));
+    this.emitMember("DELETE", { trip_id: tripId, user_id: userId });
+  }
+
   byLegacy(userId, legacyId) {
     return this.tripsOf(userId).find((t) => t.legacy_id === legacyId);
+  }
+
+  // Realtime: deliver to listeners whose filter matches, like Supabase.
+  deliver(table, record, payload) {
+    for (const ch of this.channels) {
+      for (const l of ch.listeners) {
+        if (l.table !== table) continue;
+        // "owner_id=eq.user-1" / "id=in.(a,b)"
+        const col = l.filter.slice(0, l.filter.indexOf("="));
+        const rest = l.filter.slice(col.length + 1);
+        const op = rest.slice(0, rest.indexOf("."));
+        const val = rest.slice(op.length + 1);
+        const ok = op === "eq" ? String(record[col]) === val
+          : op === "in" ? val.replace(/^\(|\)$/g, "").split(",").includes(String(record[col]))
+          : false;
+        if (ok) setTimeout(() => l.handler(clone(payload)), 0);
+      }
+    }
   }
 
   emit(eventType, row) {
@@ -47,9 +85,11 @@ export class FakeServer {
       new: eventType === "DELETE" ? {} : { id: row.id, legacy_id: row.legacy_id, owner_id: row.owner_id, updated_at: row.updated_at },
       old: { id: row.id },
     };
-    for (const ch of this.channels) {
-      if (ch.owner === row.owner_id) setTimeout(() => ch.handler(clone(payload)), 0);
-    }
+    this.deliver("trips", row, payload);
+  }
+
+  emitMember(eventType, m) {
+    this.deliver("trip_members", m, { eventType, new: eventType === "DELETE" ? {} : m, old: {} });
   }
 
   // ── The two database functions ─────────────────────────────────────────
@@ -87,15 +127,22 @@ export class FakeServer {
   applyChanges(userId, args) {
     const a = clone(args);
     const row = this.trips.get(a.p_trip_id);
-    if (!row || row.owner_id !== userId) return { error: { code: "P0002", message: "trip not found" } };
+    const role = this.roleOf(a.p_trip_id, userId);
+    if (!row || !["owner", "editor"].includes(role)) return { error: { code: "P0002", message: "trip not found" } };
+    const owner = role === "owner";
     if (a.p_trip) {
+      const client = { ...a.p_trip.client };
+      if (!owner) {
+        delete client.visibility;
+        if (row.client?.visibility) client.visibility = row.client.visibility;
+      }
       Object.assign(row, {
         destination: a.p_trip.destination,
         place_id: a.p_trip.place_id,
         start_date: a.p_trip.start_date,
         end_date: a.p_trip.end_date,
-        visibility: a.p_trip.visibility ?? row.visibility,
-        client: a.p_trip.client,
+        visibility: owner ? (a.p_trip.visibility ?? row.visibility) : row.visibility,
+        client,
       });
     }
     if (a.p_profile_set) row.activity_profile = a.p_profile;
@@ -124,6 +171,7 @@ export class FakeServer {
     const row = this.byLegacy(userId, legacyId);
     if (row) {
       this.trips.delete(row.id);
+      this.members = this.members.filter((m) => m.trip_id !== row.id);
       this.emit("DELETE", row);
     }
   }
@@ -135,7 +183,11 @@ export class FakeServer {
     let listener = null;
     let userId = null;
     const fail = () => ({ data: null, error: { message: "offline" } });
-    const sortedRow = (row) => ({ ...clone(row), trip_items: clone([...row.trip_items].sort((x, y) => x.day.localeCompare(y.day) || x.position - y.position)) });
+    const sortedRow = (row) => ({
+      ...clone(row),
+      trip_items: clone([...row.trip_items].sort((x, y) => x.day.localeCompare(y.day) || x.position - y.position)),
+      trip_members: clone(server.members.filter((m) => m.trip_id === row.id).map(({ user_id, role }) => ({ user_id, role }))),
+    });
 
     const sb = {
       server,
@@ -164,6 +216,38 @@ export class FakeServer {
         throw new Error(`unexpected rpc ${name}`);
       },
       from(table) {
+        if (table === "trip_members") {
+          return {
+            select: () => ({
+              eq: async (col, val) =>
+                server.offline
+                  ? fail()
+                  : {
+                      data: server.members
+                        .filter((m) => m.user_id === val && server.trips.has(m.trip_id))
+                        .map((m) => ({ trip: sortedRow(server.trips.get(m.trip_id)) })),
+                      error: null,
+                    },
+            }),
+            delete: () => {
+              const where = {};
+              const q = {
+                eq(col, val) {
+                  where[col] = val;
+                  return q;
+                },
+                then(resolve) {
+                  if (server.offline) return resolve(fail());
+                  const isSelf = where.user_id === userId;
+                  const isOwner = server.trips.get(where.trip_id)?.owner_id === userId;
+                  if (isSelf || isOwner) server.removeMember(where.trip_id, where.user_id);
+                  resolve({ error: null });
+                },
+              };
+              return q;
+            },
+          };
+        }
         if (table !== "trips") throw new Error(`unexpected table ${table}`);
         return {
           select: () => ({
@@ -173,7 +257,7 @@ export class FakeServer {
               maybeSingle: async () => {
                 if (server.offline) return fail();
                 const row = server.trips.get(val);
-                return { data: row && row.owner_id === userId ? sortedRow(row) : null, error: null };
+                return { data: row && server.roleOf(val, userId) ? sortedRow(row) : null, error: null };
               },
             }),
           }),
@@ -187,19 +271,19 @@ export class FakeServer {
         };
       },
       channel() {
-        const ch = { owner: userId, handler: () => {} };
-        return {
-          on(_kind, filter, handler) {
-            ch.owner = filter.filter.replace("owner_id=eq.", "");
-            ch.handler = handler;
-            return this;
+        const ch = { listeners: [] };
+        const api = {
+          on(_kind, opts, handler) {
+            ch.listeners.push({ table: opts.table, filter: opts.filter, handler });
+            return api;
           },
           subscribe() {
             server.channels.add(ch);
-            this._ch = ch;
-            return this;
+            api._ch = ch;
+            return api;
           },
         };
+        return api;
       },
       removeChannel(c) {
         server.channels.delete(c?._ch);

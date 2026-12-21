@@ -293,6 +293,118 @@ console.log("\n— Per-change saving");
   await expectRows("…or touch its stops directly", B, `update public.trip_items set name='x' where trip_id='${mk}' returning id`, 0);
 }
 
+console.log("\n— Sharing: invites and roles");
+{
+  const D = "00000000-0000-0000-0000-00000000000d";
+  const E = "00000000-0000-0000-0000-00000000000e";
+  await db.exec(`insert into auth.users values ('${D}','dee@x.com','{"name":"Dee"}'), ('${E}','eve@x.com','{"name":"Eve"}')`);
+  // B's trip "Lisbon" (tid), made private for these checks.
+  await as(B, `update public.trips set visibility='private' where id='${tid}'`);
+  const stopId = (await as(B, `select id from public.trip_items where trip_id='${tid}' limit 1`)).rows[0].id;
+
+  const invite = async (role, extra = "") =>
+    (await as(B, `insert into public.trip_invites (trip_id, role${extra ? ", " + extra.split("=")[0] : ""}) values ('${tid}', '${role}'${extra ? ", " + extra.split("=")[1] : ""}) returning token`)).rows[0].token;
+  const editT = await invite("editor");
+  const sugT = await invite("suggester");
+  const viewT = await invite("viewer", "max_uses=1");
+
+  const prev = (await as(null, `select public.invite_preview('${editT}') p`)).rows[0].p;
+  const pOk = prev.valid === true && prev.role === "editor" && prev.trip.destination && prev.owner?.display_name === "Ben";
+  if (!pOk) fails++;
+  console.log(`${pOk ? "✓" : "✗"} invite preview works signed out (who, where, which role)`);
+  await expectError("signed-out can't accept", null, `select public.accept_invite('${editT}')`);
+  await expectError("others can't create invites to your trip", C, `insert into public.trip_invites (trip_id, role) values ('${tid}', 'editor')`);
+  await expectError("…or fake a used-up count", B, `insert into public.trip_invites (trip_id, role, uses) values ('${tid}', 'editor', 5)`);
+
+  await as(C, `select public.accept_invite('${editT}')`);
+  await as(D, `select public.accept_invite('${sugT}')`);
+  await as(E, `select public.accept_invite('${viewT}')`);
+  await expectError("a one-use invite can't be used twice", A, `select public.accept_invite('${viewT}')`);
+  const used = (await as(null, `select public.invite_preview('${viewT}') p`)).rows[0].p;
+  const usedOk = used.valid === false && used.reason === "used_up";
+  if (!usedOk) fails++;
+  console.log(`${usedOk ? "✓" : "✗"} preview explains why a link stopped working`);
+
+  for (const [who, name] of [[C, "editor"], [D, "suggester"], [E, "viewer"]]) {
+    const r = await as(who, `select id from public.trips where id='${tid}'`);
+    if (r.rows.length !== 1) fails++;
+    console.log(`${r.rows.length === 1 ? "✓" : "✗"} ${name} sees the private trip`);
+  }
+  await expectRows("members see each other", E, `select user_id from public.trip_members where trip_id='${tid}'`, 3);
+  await expectRows("outsiders don't see members", A, `select user_id from public.trip_members where trip_id='${tid}'`, 0);
+  await expectRows("members see the budget and checklist", E, `select kind from public.trip_data where trip_id='${tid}'`, 1);
+
+  // Editor changes the plan, but can't change visibility.
+  const ed = await expectRows("editor saves changes", C, `select public.apply_trip_changes('${tid}',
+    p_trip => '{"destination":"Lisbon (group)","start_date":"2027-03-01","end_date":"2027-03-03","visibility":"public","client":{"id":"trip_local1","destination":"Lisbon (group)","visibility":"public"}}',
+    p_data => '[{"kind":"checklist","value":{"done":{"tickets":true}}}]') r`, 1);
+  const t = (await as(B, `select destination, visibility, client->>'visibility' cv from public.trips where id='${tid}'`)).rows[0];
+  const visOk = t.destination === "Lisbon (group)" && t.visibility === "private" && t.cv !== "public";
+  if (!visOk) fails++;
+  console.log(`${visOk ? "✓" : "✗"} editor's change applied, visibility stays the owner's (${t.visibility})`);
+  await expectError("suggester can't edit directly", D, `select public.apply_trip_changes('${tid}', p_data => '[{"kind":"x","value":1}]')`);
+  await expectError("viewer can't edit directly", E, `select public.apply_trip_changes('${tid}', p_data => '[{"kind":"x","value":1}]')`);
+  await expectRows("viewer can't touch stops", E, `update public.trip_items set name='x' where trip_id='${tid}' returning id`, 0);
+  await expectRows("editor can't delete the trip", C, `delete from public.trips where id='${tid}' returning id`, 0);
+  await expectError("editor can't take the trip over", C, `update public.trips set owner_id='${C}' where id='${tid}'`);
+
+  console.log("\n— Sharing: suggestions");
+  const day = "2027-03-01";
+  const add = await expectRows("suggester suggests a stop", D, `insert into public.trip_suggestions (trip_id, kind, day, payload, message)
+    values ('${tid}', 'add_stop', '${day}', '{"stop":{"id":"ChIJz","name":"Time Out Market","timeBlock":"Evening","location":{"lat":38.7,"lng":-9.14}}}', 'Dinner here?') returning id`, 1);
+  const edit = await expectRows("…and an edit to a stop", D, `insert into public.trip_suggestions (trip_id, kind, item_id, payload)
+    values ('${tid}', 'edit_stop', '${stopId}', '{"changes":{"note":"Go early","timeBlock":"Morning","owner_id":"hack"}}') returning id`, 1);
+  await expectError("viewers can't suggest", E, `insert into public.trip_suggestions (trip_id, kind, message) values ('${tid}', 'comment', 'hi')`);
+  await expectError("outsiders can't suggest", A, `insert into public.trip_suggestions (trip_id, kind, message) values ('${tid}', 'comment', 'hi')`);
+  await expectError("can't suggest as someone else", D, `insert into public.trip_suggestions (trip_id, author_id, kind, message) values ('${tid}', '${C}', 'comment', 'hi')`);
+  await expectError("edit needs a stop of this trip", D, `insert into public.trip_suggestions (trip_id, kind, payload) values ('${tid}', 'edit_stop', '{"changes":{}}')`);
+  await expectRows("viewers see suggestions", E, `select id from public.trip_suggestions where trip_id='${tid}'`, 2);
+  await expectError("suggesters can't approve", D, `select public.decide_suggestion('${add.rows[0].id}', true)`);
+
+  const before = (await as(B, `select count(*)::int n from public.trip_items where trip_id='${tid}' and day='${day}'`)).rows[0].n;
+  const res = (await as(C, `select public.decide_suggestion('${add.rows[0].id}', true) r`)).rows[0].r;
+  const added = (await as(B, `select client_key, position, time_block, lat, name from public.trip_items where id='${res.item_id}'`)).rows[0];
+  const addOk = res.status === "accepted" && added?.client_key === "ChIJz#0" && added.position === before && added.time_block === "Evening" && added.lat === 38.7;
+  if (!addOk) fails++;
+  console.log(`${addOk ? "✓" : "✗"} editor accepts: stop added at the end with the browser's key scheme`);
+  await as(B, `select public.decide_suggestion('${edit.rows[0].id}', true)`);
+  const edited = (await as(B, `select place, time_block from public.trip_items where id='${stopId}'`)).rows[0];
+  const editOk = edited.place.note === "Go early" && edited.time_block === "Morning" && !("owner_id" in edited.place);
+  if (!editOk) fails++;
+  console.log(`${editOk ? "✓" : "✗"} owner accepts an edit: only allowed fields change`);
+  await expectError("a decided suggestion can't be decided again", B, `select public.decide_suggestion('${add.rows[0].id}', false)`);
+  const rm = (await as(D, `insert into public.trip_suggestions (trip_id, kind, item_id) values ('${tid}', 'remove_stop', '${res.item_id}') returning id`)).rows[0].id;
+  // The stop gets deleted another way first: the suggestion survives, pointing nowhere.
+  await as(C, `select public.apply_trip_changes('${tid}', p_item_deletes => array['${res.item_id}']::uuid[])`);
+  const orphan = (await as(D, `select item_id, status from public.trip_suggestions where id='${rm}'`)).rows[0];
+  const orphanOk = orphan.item_id === null && orphan.status === "pending";
+  if (!orphanOk) fails++;
+  console.log(`${orphanOk ? "✓" : "✗"} deleting a stop with a pending suggestion works`);
+  const dec = (await as(B, `select public.decide_suggestion('${rm}', true) r`)).rows[0].r;
+  if (dec.status !== "accepted") fails++;
+  console.log(`${dec.status === "accepted" ? "✓" : "✗"} accepting a removal of an already-removed stop is harmless`);
+
+  console.log("\n— Sharing: roles change, people leave");
+  await expectRows("owner promotes the viewer", B, `update public.trip_members set role='editor' where trip_id='${tid}' and user_id='${E}' returning user_id`, 1);
+  await expectRows("editors can't change roles", C, `update public.trip_members set role='viewer' where trip_id='${tid}' and user_id='${D}' returning user_id`, 0);
+  await expectRows("a member leaves", D, `delete from public.trip_members where trip_id='${tid}' and user_id='${D}' returning user_id`, 1);
+  await expectRows("…and can't see the private trip anymore", D, `select id from public.trips where id='${tid}'`, 0);
+  await expectRows("members can't remove others", C, `delete from public.trip_members where trip_id='${tid}' and user_id='${E}' returning user_id`, 0);
+  await expectRows("owner removes someone", B, `delete from public.trip_members where trip_id='${tid}' and user_id='${E}' returning user_id`, 1);
+  await expectError("signed-out can't read members", null, `select * from public.trip_members`);
+  // A lower-role invite doesn't demote an editor.
+  await as(C, `select public.accept_invite('${sugT}')`);
+  const role = (await as(C, `select role from public.trip_members where trip_id='${tid}' and user_id='${C}'`)).rows[0].role;
+  if (role !== "editor") fails++;
+  console.log(`${role === "editor" ? "✓" : "✗"} accepting a lower-role invite keeps the higher role`);
+  await as(B, `update public.trip_invites set revoked_at = now() where token='${sugT}'`);
+  await expectError("a turned-off invite stops working", A, `select public.accept_invite('${sugT}')`);
+  const own = (await as(B, `select public.accept_invite('${editT}') id`)).rows[0].id;
+  if (own !== tid) fails++;
+  console.log(`${own === tid ? "✓" : "✗"} the owner opening their own link just gets the trip`);
+  await as(B, `update public.trips set visibility='public' where id='${tid}'`);
+}
+
 console.log("\n— Cascade");
 await db.exec(`delete from auth.users where id='${A}'`);
 const left = await db.query(`select count(*)::int n from public.trips where owner_id = '${A}'`);

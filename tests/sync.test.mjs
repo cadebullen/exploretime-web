@@ -12,6 +12,13 @@ import { resetStorage, tripFields, stop } from "./setup/helpers.mjs";
 import { FakeServer } from "./setup/fakeAccount.mjs";
 
 globalThis.document ??= { visibilityState: "visible", addEventListener() {}, removeEventListener() {} };
+// A real event target for window events (sync-now, synced), like a browser.
+{
+  const events = new EventTarget();
+  globalThis.addEventListener = events.addEventListener.bind(events);
+  globalThis.removeEventListener = events.removeEventListener.bind(events);
+  globalThis.dispatchEvent = events.dispatchEvent.bind(events);
+}
 
 const tick = (ms = 40) => new Promise((r) => setTimeout(r, ms));
 const FAST = { pushDelayMs: 5 };
@@ -528,3 +535,160 @@ test("status updates for the header and settings", async () => {
   assert.equal(states.at(-1), "error");
   stop();
 });
+
+// ── Shared trips ─────────────────────────────────────────────────────────
+
+const sharedTrip = () => getTrips().find((t) => t.id.startsWith("shared_"));
+
+// user-1 owns a trip; returns the server row after it's saved.
+async function ownerTrip(server) {
+  const made = richTrip();
+  const dev = await online(server, "user-1");
+  dev.stop();
+  return { ...made, row: serverTrip(server, made.trip.id) };
+}
+
+test("an editor's changes reach the owner, live; the owner's reach the editor", async () => {
+  const server = new FakeServer();
+  const { trip, key, row } = await ownerTrip(server);
+  server.addMember(row.id, "user-2", "editor");
+
+  switchDevice("B");
+  let ed = await online(server, "user-2");
+  const shared = sharedTrip();
+  assert.equal(shared.id, `shared_${row.id}`);
+  assert.equal(shared.sharedRole, "editor");
+  assert.equal(shared.accountId, row.id);
+  assert.equal(getDayActivities(shared, key).length, 3);
+  assert.equal(getTripData(shared, "budget").budget, 500, "members see the budget");
+
+  const stops = getDayActivities(shared, key);
+  stops[1] = { ...stops[1], note: "Editor was here" };
+  saveDayActivities(shared, key, stops);
+  updateTrip(shared.id, { destination: "Lisbon (group)", visibility: "public" });
+  await tick();
+  const saved = serverTrip(server, trip.id);
+  assert.equal(saved.trip_items.find((i) => i.client_key === "ChIJb#0").place.note, "Editor was here");
+  assert.equal(saved.destination, "Lisbon (group)");
+  assert.equal(saved.visibility, "private", "visibility stays the owner's");
+  assert.equal(saved.client.id, undefined, "the editor's local id isn't stored");
+  assert.equal("sharedRole" in saved.client, false);
+  ed.stop();
+
+  // Owner, live: picks up the editor's change.
+  switchDevice("A");
+  const own = await online(server, "user-1");
+  assert.equal(getDayActivities(trip, key)[1].note, "Editor was here");
+  assert.equal(getTrips()[0].id, trip.id, "the owner keeps their own id");
+  saveTripData(trip, "checklist", { done: { passport: true } });
+  await tick();
+  own.stop();
+
+  switchDevice("B");
+  ed = await online(server, "user-2");
+  assert.deepEqual(getTripData(sharedTrip(), "checklist"), { done: { passport: true } });
+  ed.stop();
+});
+
+test("viewers and suggesters can't change a shared trip: the account copy wins", async () => {
+  const server = new FakeServer();
+  const { key, row } = await ownerTrip(server);
+  server.addMember(row.id, "user-2", "suggester");
+
+  switchDevice("B");
+  const dev = await online(server, "user-2");
+  const shared = sharedTrip();
+  assert.equal(shared.sharedRole, "suggester");
+  server.calls.length = 0;
+  saveDayActivities(shared, key, []); // a page shouldn't allow this, but if it happens…
+  await tick();
+  assert.equal(server.calls.includes("apply_trip_changes"), false, "nothing sent");
+  assert.equal(serverTrip(server, row.legacy_id).trip_items.length, 3);
+  requestSyncNow();
+  await tick();
+  assert.equal(getDayActivities(sharedTrip(), key).length, 3, "restored from the account");
+  dev.stop();
+});
+
+test("joining, role changes and removal arrive live", async () => {
+  const server = new FakeServer();
+  const { row } = await ownerTrip(server);
+
+  switchDevice("B");
+  const dev = await online(server, "user-2");
+  assert.equal(getTrips().length, 0);
+
+  server.addMember(row.id, "user-2", "viewer"); // accepted an invite
+  await tick(450);
+  assert.equal(sharedTrip()?.sharedRole, "viewer");
+
+  server.addMember(row.id, "user-2", "editor"); // promoted
+  await tick(450);
+  assert.equal(sharedTrip().sharedRole, "editor");
+
+  server.removeMember(row.id, "user-2"); // removed by the owner
+  await tick(450);
+  assert.equal(getTrips().length, 0);
+  dev.stop();
+});
+
+test("removing a shared trip from your trips leaves it (the owner's trip stays)", async () => {
+  const server = new FakeServer();
+  const { row } = await ownerTrip(server);
+  server.addMember(row.id, "user-2", "editor");
+  switchDevice("B");
+  const dev = await online(server, "user-2");
+  deleteTrip(sharedTrip().id);
+  await tick();
+  assert.equal(server.members.length, 0);
+  assert.ok(server.trips.has(row.id));
+  dev.stop();
+});
+
+test("a stop on screen maps to its id in the account (for suggestions)", async () => {
+  const { accountStopId, accountTripId, localTripIdFor } = await import("@/lib/sync");
+  const server = new FakeServer();
+  const { trip, key, row } = await ownerTrip(server);
+  const ids = row.trip_items.filter((i) => i.day === key).sort((a, b) => a.position - b.position).map((i) => i.id);
+  assert.deepEqual([0, 1, 2].map((i) => accountStopId(trip.id, key, i)), ids);
+  assert.equal(accountStopId(trip.id, key, 9), null);
+  assert.equal(accountTripId(trip.id), row.id);
+  assert.equal(localTripIdFor(row.id), trip.id);
+});
+
+test("sharing API sends the right requests", async () => {
+  const sharing = await import("@/lib/tripSharing");
+  const calls = [];
+  const builder = (table) => {
+    const q = {
+      insert(v) { calls.push([table, "insert", v]); return q; },
+      update(v) { calls.push([table, "update", v]); return q; },
+      delete() { calls.push([table, "delete"]); return q; },
+      select() { return q; },
+      eq(c, v) { calls.push([table, "eq", c, v]); return q; },
+      is() { return q; }, gt() { return q; }, order() { return q; },
+      single: async () => ({ data: { id: "s1", token: "a".repeat(32), role: "editor", expires_at: "x", max_uses: null }, error: null }),
+      then(r) { r({ data: [], error: null }); },
+    };
+    return q;
+  };
+  const sb = { from: builder, rpc: async (n, a) => { calls.push(["rpc", n, a]); return { data: null, error: null }; } };
+
+  await sharing.suggest(sb, "trip-1", { kind: "add_stop", day: "2027-01-10", stop: { id: "ChIJz", name: "Market" }, position: 2, message: "Lunch?" });
+  assert.deepEqual(calls[0], ["trip_suggestions", "insert", { trip_id: "trip-1", kind: "add_stop", day: "2027-01-10", item_id: null, payload: { stop: { id: "ChIJz", name: "Market" }, position: 2 }, message: "Lunch?" }]);
+  calls.length = 0;
+  await sharing.suggest(sb, "trip-1", { kind: "edit_stop", itemId: "i1", changes: { note: "Go early" } });
+  assert.deepEqual(calls[0][2].payload, { changes: { note: "Go early" } });
+  assert.equal(calls[0][2].item_id, "i1");
+  await assert.rejects(() => sharing.setMemberRole(sb, "t", "u", "admin"), /Unknown role/);
+  assert.equal(await sharing.previewInvite(sb, "not-a-token"), null);
+  assert.equal(sharing.inviteUrl("b".repeat(32), "https://x.app"), `https://x.app/join/${"b".repeat(32)}`);
+  assert.equal(sharing.canEdit({ id: "trip_1" }), true);
+  assert.equal(sharing.canEdit({ id: "shared_1", sharedRole: "suggester" }), false);
+  assert.equal(sharing.canSuggest({ id: "shared_1", sharedRole: "suggester" }), true);
+  assert.equal(sharing.canSuggest({ id: "shared_1", sharedRole: "viewer" }), false);
+});
+
+function requestSyncNow() {
+  globalThis.dispatchEvent?.(new Event("exploretime:sync-now"));
+}
