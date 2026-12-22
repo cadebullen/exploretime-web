@@ -13,6 +13,7 @@
     "test:api": "vitest run",
     "test:db": "node supabase/tests/rls.mjs",
     "test:access": "node e2e/access/trip-access.mjs",
+    "test:signed": "playwright test -c e2e/signed/playwright.config.mjs",
     "db:local": "node e2e/local/db.mjs",
     "preview": "next build && next start",
     "test:e2e": "playwright test"

@@ -191,6 +191,21 @@ for (const [sql, how] of [
   record(v === "private", "…or by saving it through the app's function", v);
 }
 
+// ── Starting points (often a hotel or home address) ───────────────────
+console.log("\n— Starting points");
+{
+  const F = await trip(ANA, "followers");
+  for (const t of [P, Q, F]) await as(ANA, `insert into public.trip_days (trip_id, day, start_place, meta)
+    values ('${t}', '2027-03-01', '{"name":"h0me address"}', '{"startTime":540}')
+    on conflict (trip_id, day) do update set start_place = excluded.start_place`);
+  for (const [who, name] of [[EVE, "follower"], [CY, "outsider"], [null, "signed-out"]]) {
+    await denied(`${name} can't read starting points on public or followers-only trips`, who, `select * from public.trip_days where trip_id in ('${Q}', '${F}')`);
+  }
+  const viaLink = JSON.stringify((await one(null, `select public.trip_by_share_link('${link}') t`)).t);
+  record(!/h0me/.test(viaLink), "view link hides the starting point");
+  record((await as(BEN, `select 1 from public.trip_days where trip_id='${P}' and start_place::text like '%h0me%'`)).rows.length === 1, "a member still sees it on a shared trip");
+}
+
 // ── Other people's private tables ──────────────────────────────────────
 console.log("\n— Private tables");
 await denied("stranger can't read guest share copies", EVE, `select * from public.guest_shares`);
