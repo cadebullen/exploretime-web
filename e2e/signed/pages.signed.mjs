@@ -5,7 +5,7 @@ import { admin, makeUser, sampleTrip } from "../fixtures/seed.mjs";
 import { TRIP, expect, saved, test } from "./helpers.mjs";
 
 // Known accessibility problems, by QA.md number. Remove when fixed.
-const KNOWN = { "label-content-name-mismatch .ring-2": "QA-015" };
+const KNOWN = {};
 
 for (const theme of ["light", "dark"]) for (const part of ["account and community", "trip"]) {
   test(`signed-in ${part} pages, ${theme}`, async ({ open }) => {

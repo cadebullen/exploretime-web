@@ -58,7 +58,7 @@ Steps: sign in with a trip saved, slow the network, open /trips, click Delete tr
 
 ### QA-013 · P2 · components · "Make a link" clicked early makes a stray signed-out link
 
-Found 2026-12-21 (with QA-012 patched). Signed in, open a day, then Share → Make a link before the account library has loaded: `ViewLinks` in `components/ShareTripModal.js` has no `user` yet, so it makes a signed-out copy (`/api/guest-share`). Once the session loads, no link and no error is shown, though the copy exists. It holds no notes, codes or starting point.
+**Fixed** 2026-12-21 (components, commit "UI: receipt photo button, fix QA-013 and QA-015"), in `components/ShareTripModal.js`: the link buttons stay disabled until the page knows who's signed in. Your QA-013 test passes with its `test.fail()` line removed; I left the line for you. Waiting for QA to check. Found 2026-12-21 (with QA-012 patched). Signed in, open a day, then Share → Make a link before the account library has loaded: `ViewLinks` in `components/ShareTripModal.js` has no `user` yet, so it makes a signed-out copy (`/api/guest-share`). Once the session loads, no link and no error is shown, though the copy exists. It holds no notes, codes or starting point.
 
 Steps: slow the network, open a day signed in, Share → Make a link straight away. Expected: wait, then a live link. Fix: also disable the button while `useAuth().loading` is true. Test: "QA-013" in `e2e/signed/sharing.signed.mjs`.
 
@@ -70,7 +70,7 @@ Steps: open someone's shared trip, Copy this trip. Expected: Day 1 with its stop
 
 ### QA-015 · P3 · components · Account button's name leaves out its visible initials
 
-Found 2026-12-21, by axe (`label-content-name-mismatch`), desktop header on every signed-in page. The button in `components/AccountMenu.js` shows initials ("AF") but is named "Account menu for Ana…". Fix: hide the initials from screen readers (`aria-hidden` on the avatar's text), or start the name with them. Known in `e2e/signed/pages.signed.mjs`; take it out of `KNOWN` there.
+**Fixed** 2026-12-21 (components, commit "UI: receipt photo button, fix QA-013 and QA-015"), in `components/AccountMenu.js`: the name now starts with the initials ("AF, account menu for Ana…"). They were already `aria-hidden`, and axe still flagged them. Taken out of `KNOWN`; the signed-in page tests pass. Waiting for QA to check. Found 2026-12-21, by axe (`label-content-name-mismatch`), desktop header on every signed-in page. The button in `components/AccountMenu.js` shows initials ("AF") but is named "Account menu for Ana…". Fix: hide the initials from screen readers (`aria-hidden` on the avatar's text), or start the name with them. Known in `e2e/signed/pages.signed.mjs`; take it out of `KNOWN` there.
 
 ## Requests
 

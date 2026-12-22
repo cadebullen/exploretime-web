@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { useAuth } from "@/components/AuthProvider";
 import Avatar from "@/components/Avatar";
+import { initials } from "@/lib/travelers";
 import { useSignOut } from "@/lib/useSignOut";
 
 // Right side of the header: Log in / Create account for guests, or the
@@ -43,6 +44,9 @@ export default function AccountMenu({ stacked = false }) {
   }
 
   const name = profile?.display_name || profile?.username || user.email;
+  // The button shows initials when there's no picture. Its name starts with
+  // them, so people using voice control can say what they see.
+  const shown = profile?.avatar_url ? "" : initials(profile?.display_name || profile?.username || "");
   const items = [
     ["/profile", "Your profile"],
     ["/notifications", "Notifications"],
@@ -80,7 +84,7 @@ export default function AccountMenu({ stacked = false }) {
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Account menu for ${name}`}
+        aria-label={`${shown ? `${shown}, account` : "Account"} menu for ${name}`}
         className="flex h-11 w-11 items-center justify-center rounded-full ring-2 ring-transparent hover:ring-marigold"
       >
         <Avatar profile={profile} size={40} />

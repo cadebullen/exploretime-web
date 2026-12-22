@@ -39,10 +39,11 @@ function CopyField({ url }) {
 // is now (several can exist; each can be turned off). Signed out: one
 // snapshot link per trip, refreshed by sharing again.
 function ViewLinks({ trip }) {
-  const { user, supabase } = useAuth();
-  // Signed in, but the account library may still be loading for a moment.
+  const { user, supabase, loading } = useAuth();
   const signedIn = Boolean(user);
-  const ready = !signedIn || Boolean(supabase);
+  // Who's signed in, and the account library, can take a moment to load.
+  // Until then a link would be made as if signed out.
+  const ready = !loading && (!signedIn || Boolean(supabase));
   const [loadedLinks, setLinks] = useState([]); // signed in
   const [guest, setGuest] = useStored(() => getGuestShare(trip.id), [trip.id], null); // signed out
   const [busy, setBusy] = useState(false);
@@ -120,11 +121,11 @@ function ViewLinks({ trip }) {
             </div>
           )}
           <div className="flex flex-wrap gap-2">
-            <button type="button" disabled={busy} onClick={make} className={guest ? btnOutline : btnPrimary}>
+            <button type="button" disabled={busy || !ready} onClick={make} className={guest ? btnOutline : btnPrimary}>
               {busy ? "Sharing…" : guest ? "Update the link" : "Make a link"}
             </button>
             {guest && (
-              <button type="button" disabled={busy} onClick={() => run(() => revokeGuestShare(trip.id))} className="min-h-11 px-2 font-semibold text-link underline">
+              <button type="button" disabled={busy || !ready} onClick={() => run(() => revokeGuestShare(trip.id))} className="min-h-11 px-2 font-semibold text-link underline">
                 Turn off
               </button>
             )}

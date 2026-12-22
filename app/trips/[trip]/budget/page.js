@@ -1,9 +1,9 @@
 "use client";
 
 import { cachedJson, TTL } from "@/lib/apiCache";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import TripShell from "@/components/TripShell";
-import { PlaceholderTag } from "@/components/Placeholder";
+import ReceiptPhoto from "@/components/ReceiptPhoto";
 import { countryFor } from "@/lib/countries";
 import { getTripData, saveTripData } from "@/lib/storage";
 import { getHomeCurrency, formatMoney } from "@/lib/prefs";
@@ -12,6 +12,9 @@ import { estimateSpend } from "@/lib/dayExport";
 import { getTravelers } from "@/lib/travelers";
 import { makeConverter, balances } from "@/lib/budget";
 import { btnPrimary, card, h1, h2, input, label } from "@/lib/ui";
+
+// "37.50", "12.345" or "1200": the way someone would type it.
+const asTyped = (n) => (Number.isInteger(n) ? String(n) : String(n).replace(/\.(\d)$/, ".$10"));
 
 const CATEGORIES = ["Food and drink", "Activities", "Getting around", "Stays", "Shopping", "Other"];
 
@@ -26,6 +29,27 @@ function Budget({ trip, days }) {
   const [show, setShow] = useState(home);
   const [form, setForm] = useState({ amount: "", currency: local, category: CATEGORIES[0], what: "", paidBy: "you", split: true });
   const [budgetText, setBudgetText] = useState("");
+  const [receipt, setReceipt] = useState(null); // what the last receipt photo said, until it's added
+  const typed = useRef(false); // Amount was typed while the photo was being read
+  const setAmount = (amount) => {
+    typed.current = true;
+    setForm((f) => ({ ...f, amount }));
+    // Corrected, so there's nothing left to warn about.
+    setReceipt((x) => x && { ...x, checked: true });
+  };
+
+  // Fills in the form from a receipt photo. It's only a suggestion: nothing is
+  // saved until the person presses Add, and what they typed meanwhile stays.
+  const fillFromReceipt = (found) => {
+    const keep = typed.current;
+    setReceipt({ ...found, checked: keep });
+    setForm((f) => ({
+      ...f,
+      amount: keep || found.amount == null ? f.amount : asTyped(found.amount),
+      currency: found.currency ?? f.currency,
+      what: f.what.trim() ? f.what : (found.merchant ?? f.what),
+    }));
+  };
 
   // Load this trip's budget (again when the trip or home currency changes).
   const [loadedFor, setLoadedFor] = useState(null);
@@ -62,6 +86,9 @@ function Budget({ trip, days }) {
 
   // Settling up: each shared expense is split equally between everyone.
   const owed = balances(data.expenses, people, inShow);
+
+  // Other amounts on the receipt, to tap when the total was read wrong.
+  const otherAmounts = (receipt?.choices ?? []).filter((c) => c.amount !== Number(form.amount));
 
   return (
     <div className="space-y-8">
@@ -199,19 +226,22 @@ function Budget({ trip, days }) {
               if (!(amount > 0)) return;
               save({ ...data, expenses: [...data.expenses, { ...form, amount, id: `exp:${Date.now()}`, at: new Date().toISOString() }] });
               setForm({ ...form, amount: "", what: "" });
+              setReceipt(null);
             }}
           >
             <h2 className={h2}>Add an expense</h2>
-            <div className="rounded-md border-2 border-dashed border-field-border p-3.5">
-              <PlaceholderTag />
-              <p className="mt-2 text-sm text-ink-muted">
-                Reading amounts from a receipt photo is coming later.
-              </p>
-            </div>
+            <ReceiptPhoto
+              currencies={[...new Set([local, home])]}
+              onStart={() => {
+                typed.current = false;
+                setReceipt(null);
+              }}
+              onRead={fillFromReceipt}
+            />
             <div className="flex gap-2">
               <div className="flex flex-1 flex-col gap-1.5">
                 <label htmlFor="eamt" className={label}>Amount</label>
-                <input id="eamt" inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value.replace(/[^\d.]/g, "") })} placeholder="0.00" className={input} />
+                <input id="eamt" inputMode="decimal" value={form.amount} aria-describedby={receipt ? "ereceipt" : undefined} onChange={(e) => setAmount(e.target.value.replace(/[^\d.]/g, ""))} placeholder="0.00" className={input} />
               </div>
               <div className="flex flex-col gap-1.5">
                 <label htmlFor="ecur" className={label}>Currency</label>
@@ -222,6 +252,27 @@ function Budget({ trip, days }) {
                 </select>
               </div>
             </div>
+            <div id="ereceipt" role="status" className={receipt ? "space-y-1 text-sm" : "sr-only"}>
+              {receipt && !receipt.checked && (
+                <p className={receipt.sure ? "text-ink-muted" : "font-semibold text-marigold-ink"}>
+                  {receipt.amount == null ? "Couldn't find a total. Type the amount." : receipt.sure ? "Filled in from your receipt. Change anything that's wrong." : "Check this amount."}
+                </p>
+              )}
+              {receipt?.otherCurrency && (
+                <p className="font-semibold text-marigold-ink">
+                  This receipt looks like it&apos;s in {receipt.otherCurrency}. Enter the amount in {[...new Set([local, home])].join(" or ")}.
+                </p>
+              )}
+            </div>
+            {otherAmounts.length > 0 && (
+              <div role="group" aria-label="Other numbers on the receipt" className="flex flex-wrap gap-2">
+                {otherAmounts.map((c) => (
+                  <button key={c.amount} type="button" onClick={() => setAmount(asTyped(c.amount))} className="min-h-11 rounded-full border border-line bg-surface px-3.5 text-sm font-semibold hover:border-ink">
+                    {c.label ? `${c.label} ` : ""}{asTyped(c.amount)}
+                  </button>
+                ))}
+              </div>
+            )}
             <div className="flex flex-col gap-1.5">
               <label htmlFor="ewhat" className={label}>What for (optional)</label>
               <input id="ewhat" value={form.what} onChange={(e) => setForm({ ...form, what: e.target.value })} placeholder="e.g. Lunch at the market" className={input} />

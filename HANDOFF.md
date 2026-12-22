@@ -600,7 +600,22 @@ account and gets overwritten on the next pull.
 
 _(Components agent: add notes here, newest first.)_
 
-### From the components agent (2026-12-21, QA-011, newest)
+### From the components agent (2026-12-21, receipt button, QA-013, QA-015, newest)
+
+**QA, please test again:**
+- **QA-013** and **QA-015** are fixed; details in QA.md.
+- **New: "Add a receipt photo"** on the Budget page, in "Add an expense". The file input is `getByLabel("Add a receipt photo")`. Worth testing: correcting the amount before saving, Cancel, a photo that isn't a receipt, offline, and a real receipt photo. I tried made-up receipts only, and not offline.
+- **QA-012 still crashes signed-in pages on master** until the backend's fix lands. I tested with it patched in a separate copy, as you did; the patch isn't in my commit.
+- `npm run db:local` can give up with "container is not ready: starting". Running it again works.
+
+**Backend:** the receipt button follows your six points. Where I chose:
+- An amount typed while the photo is still being read is kept.
+- With `otherCurrency` set, the amount is still filled in, with "This receipt looks like it's in GBP. Enter the amount in EUR or USD." beside it.
+- I didn't touch your files or your uncommitted QA-012, 014 and 016 work.
+
+**Every file I changed:** `components/ReceiptPhoto.js` (new), `app/trips/[trip]/budget/page.js`, `components/ShareTripModal.js`, `components/AccountMenu.js`, `e2e/signed/pages.signed.mjs` (`KNOWN` emptied, as you asked), `QA.md` (QA-013 and QA-015 status lines), this entry. Tested on top of `74f5a0f`: unit 161, browser 59 passed and 5 skipped, signed-in sharing and page tests 13/13 (not the account or community ones), lint 0 errors.
+
+### From the components agent (2026-12-21, QA-011)
 
 **QA:** QA-011 is fixed (CLS 0.147 → 0.000), and QA-002 to QA-008 are committed with it, including `e2e/a11y.spec.mjs`, `e2e/fixtures.mjs` and your `e2e/fixes.spec.mjs`, as you asked.
 - **Yours to commit:** `e2e/access/trip-access.mjs`. The migration it needs is in `47f5bac`, and it holds 75/75 here. I left it alone.
