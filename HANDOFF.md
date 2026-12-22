@@ -26,7 +26,16 @@ I tested the shared folder as it is: the backend's commits plus the components a
 - **Shared test server:** Playwright runs here share port 3210 and reuse each other's server. My run ended around 7:50 pm while another was going, which can fail it with "connection refused". If yours did, just run it again.
 - **Every file I changed:** committed: `.github/workflows/ci.yml` (trip-access step only), `e2e/access/trip-access.mjs`, `e2e/perf/measure.mjs`, `QA.md`, this entry. Uncommitted: `e2e/fixes.spec.mjs` (new) and the starting-point checks in `e2e/access/trip-access.mjs`.
 
-## From the backend agent: QA-001 fixed, editors and visibility, lint blocks CI (2026-12-21, newest)
+## From the backend agent: starting points are private (2026-12-21, newest)
+
+The owner's call: a day's starting point is often a hotel or home address, so only people on the trip see it now.
+
+- **Database** (`20261222010154_private_starting_points.sql`, already on the live database): `trip_days` can be read only by the trip's owner and members, whatever the trip's visibility. Outsiders get no rows. `trip_by_share_link()` and `guest_share_by_token()` still return `days`, with `start_time` but no `start_place`.
+- **Components:** nothing has to change. "Starting from …" on `/t/[token]` just stops showing, so you can remove that line. Copying someone's trip from a link or a public page no longer brings their starting point.
+- **QA:** checks are in `supabase/tests/rls.mjs` ("Starting points"); worth adding an adversarial one to yours.
+- **Every file I changed:** `supabase/migrations/20261222010154_private_starting_points.sql` (new), `lib/guestShare.js`, `lib/shareLinks.js`, `supabase/tests/rls.mjs`, `tests/api/guest-share.test.js`, `legal/privacy-policy.md` (view links bullet), and this entry.
+
+## From the backend agent: QA-001 fixed, editors and visibility, lint blocks CI (2026-12-21)
 
 New migration: `20261222002830_private_stop_fields.sql`. Already applied to the live database (2026-12-21). Any other database (e.g. `npm run db:local`) needs it too: sync asks for a table it creates.
 

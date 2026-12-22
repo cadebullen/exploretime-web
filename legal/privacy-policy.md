@@ -23,7 +23,7 @@ ExploreTime ("we", "us") helps you plan trips, share them with the people you tr
 
 **Without an account**
 - **Trips and settings in your browser.** Your trips, preferences, units and theme are stored in your browser's local storage on your device. We can't see them unless you sign in or share a trip.
-- **A view link, if you make one.** When you share a trip without an account, we store a copy of the plan (destination, dates, days and stops; never your notes, expenses, checklist or bookings) so the link works. You can turn the link off at any time.
+- **A view link, if you make one.** When you share a trip without an account, we store a copy of the plan (destination, dates, days and stops; never your notes, expenses, checklist, bookings or each day's starting point, such as your hotel) so the link works. You can turn the link off at any time.
 
 **With an account**
 - **Account details.** Your email address and, if you sign in with Google, Apple or another provider, the name and profile picture that provider shares with us. We never see your password for those providers.

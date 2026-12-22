@@ -85,8 +85,8 @@ describe("cleanPlan", () => {
     const out = cleanPlan(plan);
     const text = JSON.stringify(out);
     expect(out.items[0].place).toEqual({ id: "ChIJa", name: "Castle", rating: 4.6 });
-    expect(out.days[0].start_place).toEqual({ name: "Hotel" });
-    for (const secret of ["door 1234", "private", "budget", "checklist", "booked"]) expect(text).not.toContain(secret);
+    expect(out.days[0]).toEqual({ day: "2027-01-10", start_time: 540 });
+    for (const secret of ["Hotel", "door 1234", "private", "budget", "checklist", "booked"]) expect(text).not.toContain(secret);
   });
   it("rejects a plan without valid dates", () => {
     expect(() => cleanPlan({ trip: { destination: "X", start_date: "2027-02-30x", end_date: "2027-03-01" } })).toThrow(/dates/);

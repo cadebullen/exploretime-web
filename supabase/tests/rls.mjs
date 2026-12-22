@@ -415,6 +415,29 @@ console.log("\n— Sharing: invites and roles");
     await expectRows("an editor can still change other trip fields", C, `update public.trips set title='Spring trip' where id='${tid}' returning id`, 1);
   }
 
+  console.log("\n— Starting points (often the hotel) are for people on the trip");
+  {
+    const check = (ok, label) => { if (!ok) fails++; console.log(`${ok ? "✓" : "✗"} ${label}`); };
+    await as(B, `select public.apply_trip_changes('${tid}', p_days => '[{"day":"${day}","start_place":{"name":"Hotel Avenida"},"start_time":540}]')`);
+    const token = (await as(B, `insert into public.trip_share_links (trip_id) values ('${tid}') returning token`)).rows[0].token;
+    const link = (await as(null, `select public.trip_by_share_link('${token}') t`)).rows[0].t;
+    check(link.days.some((d) => d.day === day && d.start_time === 540) && link.items.length > 0
+      && !JSON.stringify(link).includes("Hotel Avenida"), "a view link shows the plan and start time, not the starting point");
+    await as(B, `delete from public.trip_share_links where token='${token}'`);
+    for (const vis of ["public", "followers"]) {
+      await as(B, `update public.trips set visibility='${vis}' where id='${tid}'`);
+      if (vis === "followers") await as(A, `insert into public.follows (follower_id, followee_id) values ('${A}', '${B}') on conflict do nothing`);
+      const items = (await as(A, `select id from public.trip_items where trip_id='${tid}'`)).rows.length;
+      const days = (await as(A, `select * from public.trip_days where trip_id='${tid}'`)).rows.length;
+      check(items > 0 && days === 0, `${vis} trip: an outsider sees the stops but not the starting points`);
+    }
+    await as(B, `update public.trips set visibility='private' where id='${tid}'`);
+    for (const [who, name] of [[B, "owner"], [C, "editor"], [E, "viewer"]]) {
+      const r = (await as(who, `select start_place from public.trip_days where trip_id='${tid}' and day='${day}'`)).rows[0];
+      check(r?.start_place?.name === "Hotel Avenida", `the ${name} still sees them`);
+    }
+  }
+
   console.log("\n— Sharing: roles change, people leave");
   await expectRows("owner promotes the viewer", B, `update public.trip_members set role='editor' where trip_id='${tid}' and user_id='${E}' returning user_id`, 1);
   await expectRows("editors can't change roles", C, `update public.trip_members set role='viewer' where trip_id='${tid}' and user_id='${D}' returning user_id`, 0);
@@ -442,7 +465,7 @@ console.log("\n— Guest view links & shared rate limits");
   // The server route writes with the secret key; here, as the database owner.
   await db.exec(`insert into public.guest_shares (token, manage_hash, plan) values ('${tok}', '${"c".repeat(64)}',
     '{"trip":{"destination":"Porto","start_date":"2027-05-01","end_date":"2027-05-03"},
-      "days":[{"day":"2027-05-01","start_time":600}],
+      "days":[{"day":"2027-05-01","start_time":600,"start_place":{"name":"secret hotel"}}],
       "items":[{"day":"2027-05-01","position":1,"name":"Bridge","place":{"name":"Bridge","note":"secret","booked":true}},
                {"day":"2027-05-01","position":0,"name":"Café","place":{"name":"Café"}}]}')`);
   const g = (await as(null, `select public.guest_share_by_token('${tok}') g`)).rows[0].g;
