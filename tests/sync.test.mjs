@@ -8,6 +8,8 @@ import {
   snapshotTrip, startSync, signOutAndClear, pushTripNow, rowToStop, localState, mergeStates,
 } from "@/lib/sync";
 import { shareTrip } from "@/lib/shareTrip";
+import { watchNotifications } from "@/lib/notifications";
+import { watchSuggestions } from "@/lib/tripSharing";
 import { resetStorage, tripFields, stop } from "./setup/helpers.mjs";
 import { FakeServer } from "./setup/fakeAccount.mjs";
 
@@ -743,4 +745,95 @@ test("a full sync downloads only the trips that changed", async () => {
   assert.equal(server.calls.filter((c) => c === "fetch_trips").length, 1);
   assert.equal(getDayActivities(getTrips()[0], key).length, 2);
   dev.stop();
+});
+
+// ── Live channels and early deletions (QA-012, QA-016) ───────────────────
+
+test("two notification bells and the notifications page can all watch at once", async () => {
+  const server = new FakeServer();
+  const sb = server.client();
+  const heard = [];
+  const stops = ["desktop", "phone", "page"].map((who) => watchNotifications(sb, "user-1", () => heard.push(who)));
+  server.deliver("notifications", { user_id: "user-1" }, {});
+  await tick(5);
+  assert.deepEqual(heard, ["desktop", "phone", "page"]);
+  stops[0]();
+  server.deliver("notifications", { user_id: "user-1" }, {});
+  await tick(5);
+  assert.deepEqual(heard.slice(3), ["phone", "page"], "stopping one leaves the others");
+});
+
+test("suggestions can be watched twice, and again right after stopping", () => {
+  const sb = new FakeServer().client();
+  watchSuggestions(sb, "trip-1", () => {})();
+  watchSuggestions(sb, "trip-1", () => {});
+  watchSuggestions(sb, "trip-1", () => {});
+});
+
+test("live updates keep working after joining a trip", async () => {
+  const server = new FakeServer();
+  richTrip();
+  let dev = await online(server, "user-1");
+  dev.stop();
+  const [row] = server.tripsOf("user-1");
+
+  switchDevice("B");
+  dev = await online(server, "user-2");
+  server.addMember(row.id, "user-2", "viewer");
+  await tick(400);
+  assert.equal(getTrips().length, 1);
+  row.client = { ...row.client, destination: "Porto, Portugal" };
+  row.updated_at = server.now();
+  server.emit("UPDATE", row);
+  await tick(400);
+  assert.equal(getTrips()[0].destination, "Porto, Portugal");
+  dev.stop();
+});
+
+test("a trip deleted before sync has started is deleted from the account", async () => {
+  const server = new FakeServer();
+  const { trip } = richTrip();
+  let dev = await online(server);
+  dev.stop(); // a new page: the account library hasn't loaded yet
+  deleteTrip(trip.id);
+  dev = await online(server);
+  assert.equal(server.tripsOf("user-1").length, 0);
+  assert.equal(getTrips().length, 0);
+  assert.equal(localStorage.getItem("sync:deleted"), null, "nothing left to send");
+  dev.stop();
+});
+
+test("a trip deleted while a sync is running stays deleted", async () => {
+  const server = new FakeServer();
+  const { trip } = richTrip();
+  const { trip: other } = richTrip();
+  let dev = await online(server);
+  dev.stop();
+  // Both changed on another device, so this sync downloads them in full.
+  for (const row of server.tripsOf("user-1")) row.updated_at = server.now();
+
+  deleteTrip(other.id); // one deletion already waiting to be sent
+  const sb = server.client();
+  const from = sb.from.bind(sb);
+  let clicked = false;
+  sb.from = (table) => {
+    const q = from(table);
+    return { ...q, delete: () => {
+      if (!clicked) { clicked = true; deleteTrip(trip.id); } // …when this one is clicked
+      return q.delete();
+    } };
+  };
+  const stopSync = startSync(sb, FAST);
+  running.add(stopSync);
+  sb.signIn("user-1");
+  await tick(80);
+  assert.equal(clicked, true);
+  assert.equal(getTrips().length, 0);
+  assert.equal(server.tripsOf("user-1").length, 0);
+});
+
+test("deleting a trip signed out leaves no account bookkeeping", () => {
+  const { trip } = richTrip();
+  deleteTrip(trip.id);
+  assert.equal(localStorage.getItem("sync:deleted"), null);
 });

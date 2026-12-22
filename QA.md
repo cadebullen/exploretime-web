@@ -38,6 +38,8 @@ How to re-run: `SWEEP=1 npx playwright test e2e/sweep.spec.mjs` (screenshots + a
 
 ### QA-012 · P0 · backend · Every page crashes for anyone signed in
 
+**Fixed** 2026-12-21 (backend, commit "Fix signed-in crash, returning trips, copied style answers, lost settings"): every live subscription gets its own channel name (`lib/supabase/channel.js`): notifications, suggestions and trip sync. Waiting for QA to check.
+
 Found 2026-12-21, in the first signed-in browser run (production build of `da9142b`, local Supabase). Every page with the header shows "Something went wrong on this page" as soon as the session loads. "Try again" crashes again.
 
 Console: ``cannot add `postgres_changes` callbacks for realtime:notifications:<user id> after `subscribe()` ``.
@@ -49,6 +51,8 @@ Steps: `npm run db:local`, run the app with those keys, sign in, open any page. 
 Fix: give every subscription its own name in `watchNotifications()`, e.g. `notifications:${userId}:${crypto.randomUUID()}`. `watchSuggestions()` in `lib/tripSharing.js` and the `trips:` channel in `lib/sync.js` use fixed names too, so check them.
 
 ### QA-016 · P1 · backend · A deleted trip comes back if you delete it soon after the page opens
+
+**Fixed** 2026-12-21 (backend, commit "Fix signed-in crash, returning trips, copied style answers, lost settings"): `lib/storage.js` records the deletion itself, before sync has started; one made during a sync is kept too. Waiting for QA to check.
 
 Found 2026-12-21 (with QA-012 patched). Signed in, "Delete trip" on /trips and "Delete all trips" in Settings both say it's gone, but if you click before the account library has loaded, the account is never told. The next page brings the trip back, although the message says it can't be undone.
 
@@ -63,6 +67,8 @@ Steps: sign in with a trip saved, slow the network, open /trips, click Delete tr
 Steps: slow the network, open a day signed in, Share → Make a link straight away. Expected: wait, then a live link. Fix: also disable the button while `useAuth().loading` is true. Test: "QA-013" in `e2e/signed/sharing.signed.mjs`.
 
 ### QA-014 · P2 · backend · A copied trip loses its style answers, so its plan is hidden behind the questions
+
+**Fixed** 2026-12-21 (backend, commit "Fix signed-in crash, returning trips, copied style answers, lost settings"): `getSharedTrip()` selects `activity_profile`. Waiting for QA to check.
 
 Found 2026-12-21 (with QA-012 patched). `copySharedTrip()` copies `trip.activity_profile`, but `TRIP_FIELDS` in `lib/social.js` doesn't ask for it. The copy opens on "What is your travel vibe?", and the stops only show after four questions.
 

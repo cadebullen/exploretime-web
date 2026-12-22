@@ -194,6 +194,7 @@ export class FakeServer {
     const server = this;
     let listener = null;
     let userId = null;
+    const open = new Map(); // channels by name
     const fail = () => ({ data: null, error: { message: "offline" } });
     const sortedRow = (row) => ({
       ...clone(row),
@@ -290,23 +291,34 @@ export class FakeServer {
           }),
         };
       },
-      channel() {
+      // Like supabase-js: asking for a name that's still open returns that
+      // same channel, and adding listeners after subscribe() throws.
+      channel(name) {
+        if (open.has(name)) return open.get(name);
         const ch = { listeners: [] };
+        let subscribed = false;
         const api = {
           on(_kind, opts, handler) {
+            if (subscribed) throw new Error(`cannot add callbacks for ${name} after subscribe()`);
             ch.listeners.push({ table: opts.table, filter: opts.filter, handler });
             return api;
           },
           subscribe() {
+            subscribed = true;
             server.channels.add(ch);
             api._ch = ch;
             return api;
           },
         };
+        api._name = name;
+        open.set(name, api);
         return api;
       },
-      removeChannel(c) {
+      // Closing takes a round trip; the name is taken until then.
+      async removeChannel(c) {
         server.channels.delete(c?._ch);
+        await new Promise((r) => setTimeout(r, 5));
+        open.delete(c?._name);
       },
     };
     return sb;

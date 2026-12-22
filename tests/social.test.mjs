@@ -66,3 +66,40 @@ test("copying a shared trip moves every stop to your dates, without bookings or 
   assert.deepEqual(getDayActivities(copy, "2027-05-03").map((s) => s.id), ["cellar"]);
   assert.equal(getDayStart(copy, "2027-05-02").name, "Hotel");
 });
+
+test("two settings changed in quick succession are both saved", async () => {
+  let row = null;
+  const wait = () => new Promise((r) => setTimeout(r, 5));
+  let failNext = false;
+  const sb = { from: () => ({
+    select: () => ({ maybeSingle: async () => { const data = row; await wait(); return { data }; } }),
+    upsert: async (r) => { await wait(); if (failNext) { failNext = false; return { error: new Error("offline") }; } row = r; return {}; },
+  }) };
+  const { saveSettings } = await import("@/lib/notifications");
+  await Promise.all([
+    saveSettings(sb, "u1", { email: { follow: true } }),
+    saveSettings(sb, "u1", { defaultVisibility: "public" }),
+    saveSettings(sb, "u1", { prefs: { units: "metric" } }),
+  ]);
+  assert.equal(row.email.follow, true);
+  assert.equal(row.default_visibility, "public");
+  assert.equal(row.prefs.units, "metric");
+
+  failNext = true;
+  const failed = saveSettings(sb, "u1", { defaultVisibility: "private" });
+  const next = saveSettings(sb, "u1", { email: { like: true } });
+  await assert.rejects(failed, /offline/);
+  await next;
+  assert.equal(row.email.like, true, "a failed save doesn't block the next one");
+});
+
+test("getSharedTrip() asks for the style answers, so a copy opens on its plan", async () => {
+  let asked;
+  const result = Promise.resolve({ data: [] });
+  const q = { eq: () => q, order: () => q, then: (...a) => result.then(...a), maybeSingle: async () => ({ data: { id: "t1", activity_profile: { vibe: "chill" } } }) };
+  const sb = { from: (table) => ({ select: (cols) => { if (table === "trips") asked = cols; return q; } }) };
+  const { getSharedTrip } = await import("@/lib/social");
+  const { trip } = await getSharedTrip(sb, "t1");
+  assert.match(asked, /\bactivity_profile\b/);
+  assert.equal(trip.activity_profile.vibe, "chill");
+});
