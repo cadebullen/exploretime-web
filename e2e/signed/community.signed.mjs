@@ -84,9 +84,7 @@ test("report someone's post", async ({ open }) => {
   expect((await admin.from("reports").select("*").eq("reporter_id", ben.id)).data?.length).toBe(1);
 });
 
-// Known bug, expected to fail until it's fixed (then remove test.fail).
 test("QA-014: a copied trip keeps its style answers, so the plan shows straight away", async ({ open }) => {
-  test.fail();
   const [ana, ben] = await Promise.all([makeUser("Ana"), makeUser("Ben")]);
   const a = await open(ana, sampleTrip());
   const tripId = await saved(a, ana);

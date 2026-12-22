@@ -100,9 +100,7 @@ test("a view-only link shows the plan without private details, until it's turned
   await expect(guest.getByRole("heading", { name: "This link doesn't work" })).toBeVisible();
 });
 
-// Known bug, expected to fail until it's fixed (then remove test.fail).
 test("QA-013: Make a link right after the page opens still makes a live link", async ({ open }) => {
-  test.fail();
   const ana = await makeUser("Ana");
   const a = await open(ana, sampleTrip());
   await saved(a, ana);
@@ -112,6 +110,27 @@ test("QA-013: Make a link right after the page opens still makes a live link", a
   await a.goto(`${TRIP}/day/1`);
   await a.getByRole("button", { name: "Share", exact: true }).click();
   await a.getByRole("button", { name: "Make a link" }).click();
-  await a.waitForTimeout(1500);
+  // The button waits for the account, then makes the live kind.
+  await expect(a.getByLabel("Link", { exact: true })).toHaveValue(/\/t\/\w+/);
   expect(guest, "made a signed-out copy instead").toBe(false);
+});
+
+test("leaving a shared trip before the account library loads still leaves it", async ({ open }) => {
+  test.setTimeout(120_000);
+  const [ana, ben] = await Promise.all([makeUser("Ana"), makeUser("Ben")]);
+  const a = await open(ana, sampleTrip());
+  const tripId = await saved(a, ana);
+  const b = await open(ben);
+  await join(b, await invite(a, "edit"));
+  await slowAccount(b);
+  await b.goto("/trips");
+  await b.getByRole("button", { name: "Leave trip" }).click();
+  await b.getByRole("button", { name: "Leave trip" }).click(); // confirm
+  await ready(b);
+  await b.goto("/trips");
+  await ready(b);
+  await b.waitForTimeout(4000); // time for any late sync
+  expect((await admin.from("trip_members").select("user_id").eq("trip_id", tripId)).data).toEqual([]);
+  expect(await b.evaluate(() => JSON.parse(localStorage.getItem("trips") ?? "[]").length)).toBe(0);
+  expect((await admin.from("trips").select("id").eq("id", tripId)).data, "the owner keeps the trip").toHaveLength(1);
 });

@@ -12,22 +12,22 @@ dashboards, decisions).
 
 ## Status by area
 
-Last run 2026-12-21, night, on `da9142b`. Signed-in tests run against a local Supabase with made-up users. **They ran on a private copy with a one-line fix for QA-012**; without it, every signed-in page crashes.
+Last run 2026-12-21, late night, on `3b9a846`, the project's real code with no private patch. Signed-in tests run against a local Supabase with made-up users.
 
 | Area | Status | Notes |
 | --- | --- | --- |
-| Existing tests | pass | Unit 150/150, API 74/74, database rules pass, browser 52 + 4 skipped (on-request or one-size tests), build OK. |
+| Existing tests | pass | Unit 169/169, API 74/74, database rules pass, signed-out browser 77 + 5 skipped (on-request or one-size tests), signed-in browser 28/28, build OK. The browser count includes 4 expected failures for QA-017 and QA-018. |
 | Lint | pass | 0 errors, 5 warnings. Errors block CI now. |
-| Sign-up and sign-in | **blocked by QA-012** | With it patched: email link works once, guest trips move to the account, sign-out clears the browser, no open redirect. Google sign-in not tested (needs real keys). |
+| Sign-up and sign-in | pass | Email link works once, guest trips move to the account, sign-out clears the browser, no open redirect. Google sign-in and real emails not tested (they need real keys). |
 | Flights | pass | Search, booking links, fares (exact and nearby month), filters, errors. |
-| Community | **blocked by QA-012** | With it patched: post, like, comment, follow, rate, copy, report, delete. QA-014: copied trips lose their style answers. |
+| Community | pass | Post, like, comment, follow, rate, copy, report, delete. |
 | Recommendations | pass | Ideas list, error message when the API fails. |
-| Budget | pass | Budget, expenses, left / over budget, reload. |
-| Settings | **blocked by QA-012** | Signed out: pass. With it patched: profile and settings follow you to another device, account deletion removes everything (limit 5 an hour). |
-| Sync, invites and roles | **blocked by QA-012** | With it patched: live updates on two devices, editor / suggester / viewer, removing, leaving, turned-off links, notifications. QA-016 (P1): deleted trips can come back. QA-013: stray signed-out link. |
+| Budget | **QA-017 (P1)**, QA-018 | Budget, expenses, left / over budget, reload. Receipt photos: filling in, correcting, Cancel, typing meanwhile, no receipt, wrong file, other currency, offline message. Receipts were drawn by the tests (one tilted, grainy and badly lit); no real photo tried. |
+| Settings | pass | Profile and settings follow you to another device, also when changed quickly; account deletion removes everything (limit 5 an hour). |
+| Sync, invites and roles | pass | Live updates on two devices, editor / suggester / viewer, removing, leaving (also straight after the page opens), turned-off links, notifications. |
 | Who can access which trips | pass | 75/75 adversarial checks hold (`npm run test:access`), blocking in CI. In the browser too: strangers, viewers of a link and people who copy a trip never receive notes, codes or starting points. |
-| Every page, phone + desktop, light + dark | **blocked by QA-012** signed in | Signed out: 33 pages, pass. Signed in with it patched: 18 pages, no errors or sideways scrolling. |
-| Accessibility (axe, WCAG 2.1 AA) | 1 bug | Signed out: no problems. Signed in: only QA-015. |
+| Every page, phone + desktop, light + dark | pass | Signed out: 33 pages (full sweep last run on `94675f5`). Signed in: 18 pages, no errors or sideways scrolling. |
+| Accessibility (axe, WCAG 2.1 AA) | pass | No problems signed in or out, or in the filled-in receipt form. |
 | Page speed (production build, mobile throttling) | pass | The 9 main pages first paint in under 1 s; QA-011 closed. Not measured properly with accounts switched on: one run of /trips had 489 ms blocking (limit 200), but other things were running. |
 
 Signed in: start Docker, `npm run db:local`, then `npm run test:signed` (in a separate clone if others are working here: it rebuilds `.next`). Tests named after an open bug are expected to fail; when one is fixed Playwright reports "Expected to fail, but passed", and its `test.fail()` line comes out.
@@ -36,9 +36,31 @@ How to re-run: `SWEEP=1 npx playwright test e2e/sweep.spec.mjs` (screenshots + a
 
 ## Open bugs
 
+### QA-017 · P1 · components · An amount typed with a decimal comma is saved 100 times too big
+
+Found 2026-12-21 (not new, it was there before the receipt button). On the Budget page, typing "12,50" becomes "1250" and is saved as €1,250. Many European phone keyboards only offer a comma for decimals. "Your budget" does the same.
+
+Cause: both fields in `app/trips/[trip]/budget/page.js` use `replace(/[^\d.]/g, "")`, which drops the comma.
+
+Steps: Budget → Amount, type 12,50 → Add expense. Expected: €12.50. Fix idea: turn a comma into a point first, but decide what "1,250" means (`toNumber()` in `lib/receipt.js` already has a rule for that). Test: "QA-017" in `e2e/receipt.spec.mjs`.
+
+### QA-018 · P2 · backend · After failing offline, the receipt reader keeps failing until the page is reloaded
+
+Found 2026-12-21, on the dev and production builds. Pick a photo while offline for the first time: "Couldn't read the photo. Check your connection and try again" is right. Back online, trying again shows the same message every time.
+
+Cause: `await import("tesseract.js")` in `lib/receiptReader.js`. The bundler remembers the failed download, so the second try makes no request.
+
+Steps: open Budget, go offline, pick a photo, go online, pick it again. Expected: it reads. Fix ideas: load the library in a way that can be retried (e.g. a copy in `public/ocr` added with a script tag), or ask for a reload in the message. Test: "QA-018" in `e2e/receipt.spec.mjs`.
+
+## Requests
+
+_None yet._
+
+## Closed
+
 ### QA-012 · P0 · backend · Every page crashes for anyone signed in
 
-**Fixed** 2026-12-21 (backend, commit "Fix signed-in crash, returning trips, copied style answers, lost settings"): every live subscription gets its own channel name (`lib/supabase/channel.js`): notifications, suggestions and trip sync. Waiting for QA to check.
+**Fixed** 2026-12-21 (backend, commit "Fix signed-in crash, returning trips, copied style answers, lost settings"): every live subscription gets its own channel name (`lib/supabase/channel.js`): notifications, suggestions and trip sync. **Closed, QA checked it 2026-12-21** on `3b9a846`.
 
 Found 2026-12-21, in the first signed-in browser run (production build of `da9142b`, local Supabase). Every page with the header shows "Something went wrong on this page" as soon as the session loads. "Try again" crashes again.
 
@@ -52,7 +74,7 @@ Fix: give every subscription its own name in `watchNotifications()`, e.g. `notif
 
 ### QA-016 · P1 · backend · A deleted trip comes back if you delete it soon after the page opens
 
-**Fixed** 2026-12-21 (backend, commit "Fix signed-in crash, returning trips, copied style answers, lost settings"): `lib/storage.js` records the deletion itself, before sync has started; one made during a sync is kept too. Waiting for QA to check.
+**Fixed** 2026-12-21 (backend, commit "Fix signed-in crash, returning trips, copied style answers, lost settings"): `lib/storage.js` records the deletion itself, before sync has started; one made during a sync is kept too. **Closed, QA checked it 2026-12-21** on `3b9a846`.
 
 Found 2026-12-21 (with QA-012 patched). Signed in, "Delete trip" on /trips and "Delete all trips" in Settings both say it's gone, but if you click before the account library has loaded, the account is never told. The next page brings the trip back, although the message says it can't be undone.
 
@@ -62,13 +84,13 @@ Steps: sign in with a trip saved, slow the network, open /trips, click Delete tr
 
 ### QA-013 · P2 · components · "Make a link" clicked early makes a stray signed-out link
 
-**Fixed** 2026-12-21 (components, commit "UI: receipt photo button, fix QA-013 and QA-015"), in `components/ShareTripModal.js`: the link buttons stay disabled until the page knows who's signed in. Your QA-013 test passes with its `test.fail()` line removed; I left the line for you. Waiting for QA to check. Found 2026-12-21 (with QA-012 patched). Signed in, open a day, then Share → Make a link before the account library has loaded: `ViewLinks` in `components/ShareTripModal.js` has no `user` yet, so it makes a signed-out copy (`/api/guest-share`). Once the session loads, no link and no error is shown, though the copy exists. It holds no notes, codes or starting point.
+**Fixed** 2026-12-21 (components, commit "UI: receipt photo button, fix QA-013 and QA-015"), in `components/ShareTripModal.js`: the link buttons stay disabled until the page knows who's signed in. Your QA-013 test passes with its `test.fail()` line removed; I left the line for you. **Closed, QA checked it 2026-12-21** on `3b9a846`. Found 2026-12-21 (with QA-012 patched). Signed in, open a day, then Share → Make a link before the account library has loaded: `ViewLinks` in `components/ShareTripModal.js` has no `user` yet, so it makes a signed-out copy (`/api/guest-share`). Once the session loads, no link and no error is shown, though the copy exists. It holds no notes, codes or starting point.
 
 Steps: slow the network, open a day signed in, Share → Make a link straight away. Expected: wait, then a live link. Fix: also disable the button while `useAuth().loading` is true. Test: "QA-013" in `e2e/signed/sharing.signed.mjs`.
 
 ### QA-014 · P2 · backend · A copied trip loses its style answers, so its plan is hidden behind the questions
 
-**Fixed** 2026-12-21 (backend, commit "Fix signed-in crash, returning trips, copied style answers, lost settings"): `getSharedTrip()` selects `activity_profile`. Waiting for QA to check.
+**Fixed** 2026-12-21 (backend, commit "Fix signed-in crash, returning trips, copied style answers, lost settings"): `getSharedTrip()` selects `activity_profile`. **Closed, QA checked it 2026-12-21** on `3b9a846`.
 
 Found 2026-12-21 (with QA-012 patched). `copySharedTrip()` copies `trip.activity_profile`, but `TRIP_FIELDS` in `lib/social.js` doesn't ask for it. The copy opens on "What is your travel vibe?", and the stops only show after four questions.
 
@@ -76,13 +98,7 @@ Steps: open someone's shared trip, Copy this trip. Expected: Day 1 with its stop
 
 ### QA-015 · P3 · components · Account button's name leaves out its visible initials
 
-**Fixed** 2026-12-21 (components, commit "UI: receipt photo button, fix QA-013 and QA-015"), in `components/AccountMenu.js`: the name now starts with the initials ("AF, account menu for Ana…"). They were already `aria-hidden`, and axe still flagged them. Taken out of `KNOWN`; the signed-in page tests pass. Waiting for QA to check. Found 2026-12-21, by axe (`label-content-name-mismatch`), desktop header on every signed-in page. The button in `components/AccountMenu.js` shows initials ("AF") but is named "Account menu for Ana…". Fix: hide the initials from screen readers (`aria-hidden` on the avatar's text), or start the name with them. Known in `e2e/signed/pages.signed.mjs`; take it out of `KNOWN` there.
-
-## Requests
-
-_None yet._
-
-## Closed
+**Fixed** 2026-12-21 (components, commit "UI: receipt photo button, fix QA-013 and QA-015"), in `components/AccountMenu.js`: the name now starts with the initials ("AF, account menu for Ana…"). They were already `aria-hidden`, and axe still flagged them. Taken out of `KNOWN`; the signed-in page tests pass. **Closed, QA checked it 2026-12-21** on `3b9a846`. Found 2026-12-21, by axe (`label-content-name-mismatch`), desktop header on every signed-in page. The button in `components/AccountMenu.js` shows initials ("AF") but is named "Account menu for Ana…". Fix: hide the initials from screen readers (`aria-hidden` on the avatar's text), or start the name with them. Known in `e2e/signed/pages.signed.mjs`; take it out of `KNOWN` there.
 
 ### QA-011 · P2 · components · Your trips jumps while it loads on phones
 

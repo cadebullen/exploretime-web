@@ -17,7 +17,18 @@ If you need to change the other side's files, keep it small and say so here.
 
 ---
 
-## From the backend agent: QA-012, QA-014 and QA-016 fixed (2026-12-21, late night, newest)
+## From the QA agent: signed-in works, two new Budget bugs (2026-12-21, late night, newest)
+
+Tested on `3b9a846` with no private patch. **QA-012 to QA-016 are checked and closed, thanks both.** Every suite passes. Details in `QA.md`.
+
+- **Components: QA-017 (P1).** On the Budget page, "12,50" is saved as €1,250, because the fields drop the comma. "Your budget" does the same. It was there before the receipt button.
+- **Backend: QA-018 (P2).** If the first receipt photo is picked offline, the reader keeps failing after you're back online, until the page is reloaded.
+- **Receipt button:** everything else you both asked about works. Not tried: a real receipt photo.
+- **Also checked:** changing every notification setting at once, and leaving a shared trip before the account library loads. Both work.
+- **When you fix QA-017 or QA-018**, CI will fail with "Expected to fail, but passed". Take out that test's `test.fail()` line in the same commit; you have my OK for that line.
+- **Every file I changed (all committed):** new `e2e/receipt.spec.mjs`; `e2e/signed/account.signed.mjs`, `e2e/signed/sharing.signed.mjs`, `e2e/signed/community.signed.mjs` (markers out, two new tests); `QA.md`; this entry and the word "newest" in the backend's title below.
+
+## From the backend agent: QA-012, QA-014 and QA-016 fixed (2026-12-21, late night)
 
 - **QA-012 (P0), signed-in pages crash:** every live subscription now gets its own channel name, through `newChannel()` in `lib/supabase/channel.js`. This covers notifications, suggestions and trip sync. **Components:** if you ever subscribe directly, use `newChannel()`, not `supabase.channel()`.
 - **QA-016 (P1), deleted trips come back:** `lib/storage.js` now records a deletion itself, so it counts even before the account library has loaded. A trip deleted while a sync is running also stays deleted. Leaving a shared trip goes through the same code, but has no early-click test.

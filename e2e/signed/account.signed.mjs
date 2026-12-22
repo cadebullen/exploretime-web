@@ -97,6 +97,29 @@ test("profile and settings save to the account and follow you to another device"
   await expect(other.getByRole("radio", { name: /everyone|public/i }).last()).toBeChecked();
 });
 
+test("settings changed quickly one after another are all saved", async ({ open }) => {
+  const ana = await makeUser("Ana");
+  const page = await open(ana);
+  await page.goto("/settings");
+  await ready(page);
+  const boxes = (p) => p.locator("#notif").getByRole("checkbox");
+  const states = (p) => boxes(p).evaluateAll((all) => all.map((b) => b.checked));
+  await expect(boxes(page).first()).toBeEnabled();
+  const before = await states(page);
+  expect(before.length).toBeGreaterThan(2);
+  // Every switch, with no pause for saving in between.
+  await boxes(page).evaluateAll((all) => all.forEach((b) => b.click()));
+  await page.getByRole("radio", { name: /everyone|public/i }).last().check();
+  const after = await states(page);
+  expect(after).not.toEqual(before);
+  await page.waitForTimeout(2500);
+  const other = await open(ana);
+  await other.goto("/settings");
+  await ready(other);
+  await expect.poll(() => states(other)).toEqual(after);
+  await expect(other.getByRole("radio", { name: /everyone|public/i }).last()).toBeChecked();
+});
+
 test("deleting the account removes everything and signs out", async ({ open }) => {
   // The app allows 5 deletions an hour per address; earlier runs count too.
   const cleared = await admin.from("rate_limits").delete().like("key", "%account-delete%");
@@ -129,10 +152,8 @@ test("account deletion refuses other sites and signed-out visitors", async ({ op
   expect((await admin.auth.admin.getUserById(ana.id)).data.user?.id).toBe(ana.id);
 });
 
-// Known bug, expected to fail until it's fixed (then remove test.fail).
 for (const what of ["Delete all trips", "Delete trip"]) {
   test(`QA-016: ${what}, clicked before the account library loads, still deletes from the account`, async ({ open }) => {
-    test.fail();
     const ana = await makeUser("Ana");
     const page = await open(ana, sampleTrip());
     const tripId = await saved(page, ana);
