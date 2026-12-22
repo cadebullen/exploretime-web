@@ -1,5 +1,5 @@
-# Runs on every push and pull request. Tests and the build must pass; lint
-# reports problems without blocking until the existing ones are fixed.
+# Runs on every push and pull request. Lint errors, failing
+# tests and a broken build block; lint warnings don't.
 name: CI
 
 on:
@@ -23,9 +23,8 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - name: Lint (not blocking yet)
+      - name: Lint
         run: npm run lint
-        continue-on-error: true
       - name: Unit and API tests
         run: npm test
       - name: Database access rules

@@ -368,9 +368,11 @@ console.log("\n— Sharing: invites and roles");
   const addOk = res.status === "accepted" && added?.client_key === "ChIJz#0" && added.position === before && added.time_block === "Evening" && added.lat === 38.7;
   if (!addOk) fails++;
   console.log(`${addOk ? "✓" : "✗"} editor accepts: stop added at the end with the browser's key scheme`);
+  await as(B, `update public.trip_items set place = place || '{"booked":true,"bookedVia":"OpenTable"}' where id='${stopId}'`);
   await as(B, `select public.decide_suggestion('${edit.rows[0].id}', true)`);
-  const edited = (await as(B, `select place, time_block from public.trip_items where id='${stopId}'`)).rows[0];
-  const editOk = edited.place.note === "Go early" && edited.time_block === "Morning" && !("owner_id" in edited.place);
+  const edited = (await as(B, `select place, time_block, p.fields from public.trip_items i left join public.trip_item_private p on p.item_id = i.id where i.id='${stopId}'`)).rows[0];
+  const editOk = edited.fields?.note === "Go early" && edited.fields.bookedVia === "OpenTable"
+    && edited.time_block === "Morning" && !("owner_id" in edited.place) && !("note" in edited.place);
   if (!editOk) fails++;
   console.log(`${editOk ? "✓" : "✗"} owner accepts an edit: only allowed fields change`);
   await expectError("a decided suggestion can't be decided again", B, `select public.decide_suggestion('${add.rows[0].id}', false)`);
@@ -384,6 +386,34 @@ console.log("\n— Sharing: invites and roles");
   const dec = (await as(B, `select public.decide_suggestion('${rm}', true) r`)).rows[0].r;
   if (dec.status !== "accepted") fails++;
   console.log(`${dec.status === "accepted" ? "✓" : "✗"} accepting a removal of an already-removed stop is harmless`);
+
+  console.log("\n— Private stop fields (QA-001) and who changes visibility");
+  {
+    const check = (ok, label) => { if (!ok) fails++; console.log(`${ok ? "✓" : "✗"} ${label}`); };
+    const save = (who, place) => as(who, `select public.apply_trip_changes('${tid}', p_items => '${JSON.stringify([{ day, client_key: "priv#0", position: 9, name: "Hotel", place }])}')`);
+    const read = async (who) => (await as(who, `select i.id, i.place, p.fields from public.trip_items i
+      left join public.trip_item_private p on p.item_id = i.id where i.trip_id='${tid}' and i.client_key='priv#0'`)).rows[0];
+    await save(B, { name: "Hotel", note: "door code 4821", booked: true });
+    let r = await read(B);
+    check(r.fields?.note === "door code 4821" && r.fields.booked === true && !("note" in r.place) && r.place.name === "Hotel", "a new stop's notes and booking are split off");
+    await save(C, { name: "Hotel", note: "door code 9999" });
+    r = await read(E);
+    check(r.fields?.note === "door code 9999" && !("booked" in r.fields) && !("note" in r.place), "saving the stop again replaces them, and members see them");
+    await as(B, `update public.trip_items set position = 3 where id='${r.id}'`);
+    check((await read(B)).fields?.note === "door code 9999", "moving a stop keeps them");
+    await as(B, `update public.trips set visibility='public' where id='${tid}'`);
+    r = await read(A);
+    check(r && !r.fields && !JSON.stringify(r.place).includes("9999"), "an outsider sees the public stop without them");
+    await expectError("signed-out can't read the private table", null, `select * from public.trip_item_private`);
+    await as(B, `update public.trips set visibility='private' where id='${tid}'`);
+    await expectError("editors can't write the private table directly", C, `update public.trip_item_private set fields='{}'`);
+    await save(B, { name: "Hotel" });
+    check((await read(B)).fields === null, "clearing them removes them");
+    await as(B, `delete from public.trip_items where id='${r.id}'`);
+    await expectError("an editor can't make the trip public directly", C, `update public.trips set visibility='public' where id='${tid}'`);
+    await expectError("…or through the saved copy the owner's browser sends back", C, `update public.trips set client = coalesce(client, '{}') || '{"visibility":"public"}' where id='${tid}'`);
+    await expectRows("an editor can still change other trip fields", C, `update public.trips set title='Spring trip' where id='${tid}' returning id`, 1);
+  }
 
   console.log("\n— Sharing: roles change, people leave");
   await expectRows("owner promotes the viewer", B, `update public.trip_members set role='editor' where trip_id='${tid}' and user_id='${E}' returning user_id`, 1);

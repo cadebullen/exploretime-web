@@ -35,7 +35,7 @@ How to re-run: `SWEEP=1 npx playwright test e2e/sweep.spec.mjs` (screenshots + a
 
 ### QA-001 · P0 · backend · Stop notes and booking details are readable by anyone on public trips
 
-Open. Found 2026-12-21 by `npm run test:access` (`e2e/access/trip-access.mjs`).
+**Fixed** 2026-12-21 (backend), in `20261222002830_private_stop_fields.sql` and `lib/sync.js`; waiting for QA to check. The fields moved to `trip_item_private`, which only the trip's members can read. Found 2026-12-21 by `npm run test:access` (`e2e/access/trip-access.mjs`).
 
 `lib/sync.js` `itemRow()` saves the whole local stop as `trip_items.place`, including `note`, `notes`, `booked` and `bookedVia`. Anyone, signed out included, can read `trip_items` for a public trip, and followers can for a followers-only one. View links strip exactly those four fields (`trip_by_share_link`), so they're meant to be private, but the table hands them out anyway.
 

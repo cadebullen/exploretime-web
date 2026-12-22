@@ -19,6 +19,18 @@ function jsonb(v) {
 }
 const clone = (v) => (v === undefined ? undefined : jsonb(JSON.parse(JSON.stringify(v))));
 
+// The database keeps these out of `place`, in trip_item_private.
+const PRIVATE = ["booked", "bookedVia", "note", "notes", "confirmation", "bookingRef", "price", "cost"];
+function splitItem(item) {
+  const all = Object.entries(item.place ?? {});
+  const fields = Object.fromEntries(all.filter(([k]) => PRIVATE.includes(k)));
+  return {
+    ...item,
+    place: Object.fromEntries(all.filter(([k]) => !PRIVATE.includes(k))),
+    trip_item_private: Object.keys(fields).length ? { fields } : null,
+  };
+}
+
 export class FakeServer {
   constructor() {
     this.trips = new Map(); // id -> row (with trip_days, trip_items, trip_data arrays)
@@ -185,7 +197,7 @@ export class FakeServer {
     const fail = () => ({ data: null, error: { message: "offline" } });
     const sortedRow = (row) => ({
       ...clone(row),
-      trip_items: clone([...row.trip_items].sort((x, y) => x.day.localeCompare(y.day) || x.position - y.position)),
+      trip_items: clone([...row.trip_items].sort((x, y) => x.day.localeCompare(y.day) || x.position - y.position).map(splitItem)),
       trip_members: clone(server.members.filter((m) => m.trip_id === row.id).map(({ user_id, role }) => ({ user_id, role }))),
     });
 

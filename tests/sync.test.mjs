@@ -118,6 +118,37 @@ test("a trip arrives on a second device exactly as saved", async () => {
   dev.stop();
 });
 
+test("notes and bookings, kept apart in the account, stay on the stop after syncing", async () => {
+  const server = new FakeServer();
+  const { trip, key } = richTrip();
+  const stops = getDayActivities(trip, key);
+  stops[0] = { ...stops[0], note: "door code 4821", booked: true, bookedVia: "OpenTable" };
+  saveDayActivities(trip, key, stops);
+  let dev = await online(server);
+  dev.stop();
+
+  switchDevice("B");
+  dev = await online(server);
+  const there = getDayActivities(trip, key)[0];
+  assert.equal(there.note, "door code 4821");
+  assert.equal(there.booked, true);
+  assert.equal(there.bookedVia, "OpenTable");
+  assert.ok(!("trip_item_private" in there));
+
+  // Clearing the note there clears it, and leaves the booking alone.
+  const edited = getDayActivities(trip, key);
+  edited[0] = { ...edited[0], note: null };
+  saveDayActivities(trip, key, edited);
+  await tick();
+  dev.stop();
+
+  switchDevice("A");
+  dev = await online(server);
+  assert.equal(getDayActivities(trip, key)[0].note ?? null, null);
+  assert.equal(getDayActivities(trip, key)[0].bookedVia, "OpenTable");
+  dev.stop();
+});
+
 test("first sign-in imports this browser's trips; then each change is sent on its own", async () => {
   const server = new FakeServer();
   const { trip, key } = richTrip();
