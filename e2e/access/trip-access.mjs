@@ -145,6 +145,52 @@ await denied("signed-out can't read a public trip's budget", null, `select * fro
   }
 }
 
+// ── QA-001 and its neighbours: every private stop field, every way in ───
+console.log("\n— Private stop fields");
+{
+  const SECRET = /s3cret/;
+  const place = JSON.stringify({ name: "Hotel", ...Object.fromEntries(
+    ["booked", "bookedVia", "note", "notes", "confirmation", "bookingRef", "price", "cost"].map((k) => [k, `s3cret-${k}`])) });
+  const F = await trip(ANA, "followers");
+  await as(EVE, `insert into public.follows (follower_id, followee_id) values ('${EVE}', '${ANA}')`);
+  // Saved the way the app saves (new, then again over the top), and by a plain update.
+  const save = (t) => as(ANA, `select public.apply_trip_changes('${t}', p_items => '${JSON.stringify([
+    { day: "2027-03-02", client_key: "s#0", position: 0, name: "Hotel", place: JSON.parse(place) }])}')`);
+  for (const t of [Q, F]) {
+    await save(t);
+    await save(t);
+    await as(ANA, `update public.trip_items set place = place || '${place}' where trip_id='${t}'`);
+  }
+  await as(ANA, `select public.sync_trip('{"legacy_id":"s","destination":"Porto","start_date":"2027-03-01","end_date":"2027-03-02","visibility":"public","client":{"id":"s"}}',
+    '[]', '[{"day":"2027-03-01","client_key":"s#0","position":0,"name":"Hotel","place":${place}}]')`);
+
+  const seen = async (who, sql) => {
+    try { const r = await as(who, sql); return { rows: r.rows.length, text: JSON.stringify(r.rows) }; }
+    catch { return { rows: 0, text: "" }; }
+  };
+  for (const [who, name, min] of [[EVE, "follower", 4], [CY, "outsider", 3], [null, "signed-out", 3]]) {
+    const items = await seen(who, `select * from public.trip_items where trip_id <> '${P}'`);
+    record(items.rows >= min && !SECRET.test(items.text), `${name} sees the stops but none of the 8 private fields`, `${items.rows} stops`);
+    const priv = await seen(who, `select * from public.trip_item_private where item_id in (select id from public.trip_items where trip_id <> '${P}')`);
+    record(priv.rows === 0, `${name} can't read trip_item_private`);
+  }
+  const owner = await seen(ANA, `select fields from public.trip_item_private p join public.trip_items i on i.id = p.item_id where i.trip_id='${Q}' and client_key='s#0'`);
+  record((owner.text.match(/s3cret/g) ?? []).length === 8, "the owner still has all 8 after saving three ways");
+  const ben = await seen(BEN, `select fields from public.trip_item_private where item_id='${pStop}'`);
+  record(/4821/.test(ben.text), "a member still sees the notes on a shared trip");
+  await denied("removed viewer can't read the shared trip's notes", DEE, `select * from public.trip_item_private where item_id='${pStop}'`);
+  await denied("owner of another trip can't write someone's notes", BEN, `insert into public.trip_item_private (item_id, fields) values ('${pStop}', '{}') returning 1`);
+}
+for (const [sql, how] of [
+  [`update public.trips set visibility='public' where id='${P}' returning 1`, "directly"],
+  [`update public.trips set client = coalesce(client,'{}') || '{"visibility":"public"}' where id='${P}' returning 1`, "through the owner's saved copy"],
+]) await denied(`editor can't make the trip public ${how}`, BEN, sql);
+{
+  await as(BEN, `select public.apply_trip_changes('${P}', p_trip => '{"destination":"Lisbon, Portugal","start_date":"2027-03-01","end_date":"2027-03-03","visibility":"public","client":{"visibility":"public"}}')`).catch(() => {});
+  const v = (await one(ANA, `select visibility from public.trips where id='${P}'`)).visibility;
+  record(v === "private", "…or by saving it through the app's function", v);
+}
+
 // ── Other people's private tables ──────────────────────────────────────
 console.log("\n— Private tables");
 await denied("stranger can't read guest share copies", EVE, `select * from public.guest_shares`);

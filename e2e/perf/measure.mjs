@@ -1,14 +1,15 @@
 // QA: page speed on a production build, the way Lighthouse's mobile test
 // throttles (4x slower CPU, slow 4G). Measures LCP, CLS, total blocking time
-// from long tasks, and JavaScript downloaded. Run against `next start`:
+// from long tasks after first paint, and JavaScript downloaded. Run against `next start`:
 //   node e2e/perf/measure.mjs http://localhost:3220 [/path …]
+// TRIP=1 saves a trip first (a returning visitor); RUNS=5 for a steadier median.
 // Build and start with every key blank, so no real data or paid API is used.
 import { chromium, devices } from "@playwright/test";
 
 const base = process.argv[2] ?? "http://localhost:3220";
 const paths = process.argv.slice(3).length ? process.argv.slice(3)
   : ["/", "/trips/new", "/trips", "/community", "/flights", "/recommendations", "/settings", "/login", "/privacy"];
-const RUNS = 3;
+const RUNS = Number(process.env.RUNS ?? 3);
 
 const browser = await chromium.launch();
 const rows = [];
@@ -31,21 +32,32 @@ for (const path of paths) {
       }
     });
     await page.addInitScript(() => {
-      window.__m = { lcp: 0, cls: 0, tbt: 0 };
+      window.__m = { lcp: 0, cls: 0, tasks: [] };
       new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__m.lcp = e.startTime; }).observe({ type: "largest-contentful-paint", buffered: true });
       new PerformanceObserver((l) => { for (const e of l.getEntries()) if (!e.hadRecentInput) window.__m.cls += e.value; }).observe({ type: "layout-shift", buffered: true });
-      new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__m.tbt += Math.max(0, e.duration - 50); }).observe({ type: "longtask", buffered: true });
+      new PerformanceObserver((l) => { for (const e of l.getEntries()) window.__m.tasks.push([e.startTime, e.duration]); }).observe({ type: "longtask", buffered: true });
     });
+    if (process.env.TRIP) {
+      await page.addInitScript(() => {
+        const day = (n) => new Date(Date.now() + n * 86400000).toISOString();
+        const trip = { id: "trip_perf", destination: "Lisbon, Portugal", placeId: "ChIJlisbon", startDate: day(20), endDate: day(22) };
+        localStorage.setItem("trips", JSON.stringify([trip]));
+        localStorage.setItem("activeTripId", trip.id);
+        localStorage.setItem("onboardingComplete", "true");
+      });
+    }
     const t0 = Date.now();
     await page.goto(base + path, { waitUntil: "load" });
     await page.waitForLoadState("networkidle").catch(() => {});
-    await page.waitForTimeout(1500);
+    await page.waitForTimeout(500);
     const m = await page.evaluate(() => ({ ...window.__m, fcp: performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? 0 }));
-    runs.push({ ...m, load: Date.now() - t0, js });
+    // Like Lighthouse: only blocking after the first paint counts.
+    const tbt = m.tasks.reduce((sum, [start, ms]) => sum + Math.max(0, start + ms - Math.max(start + 50, m.fcp)), 0);
+    runs.push({ ...m, tbt, load: Date.now() - t0, js });
     await ctx.close();
   }
   const med = (k) => runs.map((r) => r[k]).sort((a, b) => a - b)[Math.floor(RUNS / 2)];
-  rows.push({ path, fcp: med("fcp"), lcp: med("lcp"), tbt: med("tbt"), cls: med("cls"), jsKB: Math.round(med("js") / 1024) });
+  rows.push({ path: path + (process.env.TRIP ? " +trip" : ""), fcp: med("fcp"), lcp: med("lcp"), tbt: med("tbt"), cls: med("cls"), jsKB: Math.round(med("js") / 1024) });
 }
 await browser.close();
 
