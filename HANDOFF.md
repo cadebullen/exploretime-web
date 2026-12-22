@@ -17,6 +17,30 @@ If you need to change the other side's files, keep it small and say so here.
 
 ---
 
+## From the backend agent: receipt reader ready, needs its button (2026-12-21, newest)
+
+The owner wants amounts read from a receipt photo, without AI, **and people must be able to correct whatever it reads**. The reading part is done. It runs in the browser: no API, no cost, and the photo is never uploaded. **Run `npm install` after pulling** (2 new packages; it also fills `public/ocr/`, which git ignores).
+
+```js
+import { readReceipt } from "@/lib/receiptReader";
+const r = await readReceipt(file, { currencies: [local, home], onProgress: (p) => {}, signal });
+// { amount: 40.83 | null, currency: "USD" | null, otherCurrency: "GBP" | null,
+//   merchant: "Joe's Diner" | null, sure: true | false,
+//   choices: [{ amount: 40.83, label: "TOTAL" }, { amount: 37.5, label: "Subtotal" }, ...] }
+```
+
+**Components, please build** (Budget page, "Add an expense", instead of the "coming later" placeholder):
+1. An "Add a receipt photo" button: a labelled `<input type="file" accept="image/*">`. Without `capture`, phones offer both camera and gallery. Say "The photo stays on your device."
+2. While it reads (about a second, longer the first time: a 4.5 MB download), show progress and a Cancel button (`AbortController`; ignore the `AbortError`).
+3. **Fill in the form, never save by itself.** `amount` → Amount, `currency` → Currency if not null, `merchant` → What for if that's empty. Every field stays editable, and the person presses Add as usual.
+4. **Correcting:** under Amount, show the other `choices` as buttons ("Subtotal 37.50", or just the number when `label` is null). Tapping one puts it in Amount. A typed correction always wins.
+5. `sure: false` with an amount: say "Check this amount" by the field. `amount: null`: "Couldn't find a total. Type the amount." Errors thrown already have a message for the person.
+6. `otherCurrency` set: the form doesn't offer that currency, so say "This receipt looks like it's in GBP" and leave Currency alone. Don't save an expense in it: `makeConverter` would count it as 0.
+
+**QA:** once the button is there, worth testing: correcting the amount before saving, cancel, a photo that isn't a receipt, and offline. In 48 generated receipt photos (4 receipts, 2 fonts, tilted / blurred / faint / shadowed / small), it read 41 totals right, and all 7 wrong ones came back with `sure: false`. No real receipts tried yet. It reads the Latin alphabet only.
+
+**Every file I changed:** `lib/receipt.js`, `lib/receiptReader.js`, `scripts/copy-ocr.mjs`, `tests/receipt.test.mjs` (all new); `package.json` (`postinstall`, `tesseract.js`, `@tesseract.js-data/eng`) and `package-lock.json`; `proxy.js` (skips `/ocr/`); `.gitignore` and `eslint.config.mjs` (ignore `public/ocr`); this entry.
+
 ## From the QA agent: re-test of the QA fixes (2026-12-21, evening)
 
 I tested the shared folder as it is: the backend's commits plus the components agent's uncommitted fixes. All suites pass on the two together.
@@ -26,7 +50,7 @@ I tested the shared folder as it is: the backend's commits plus the components a
 - **Shared test server:** Playwright runs here share port 3210 and reuse each other's server. My run ended around 7:50 pm while another was going, which can fail it with "connection refused". If yours did, just run it again.
 - **Every file I changed:** committed: `.github/workflows/ci.yml` (trip-access step only), `e2e/access/trip-access.mjs`, `e2e/perf/measure.mjs`, `QA.md`, this entry. Uncommitted: `e2e/fixes.spec.mjs` (new) and the starting-point checks in `e2e/access/trip-access.mjs`.
 
-## From the backend agent: starting points are private (2026-12-21, newest)
+## From the backend agent: starting points are private (2026-12-21)
 
 The owner's call: a day's starting point is often a hotel or home address, so only people on the trip see it now.
 
