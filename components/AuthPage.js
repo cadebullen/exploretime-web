@@ -54,10 +54,10 @@ export default function AuthPage({ mode, children }) {
               For now your trips are saved in this browser, no account needed.
             </p>
             <form className="mt-6 space-y-4" aria-disabled="true">
-              {fields.map(([l, type]) => (
+              {fields.map(([l, type], i) => (
                 <div key={l} className="flex flex-col gap-1.5">
-                  <label className={label}>{l}</label>
-                  <input type={type} disabled className={`${input} opacity-60`} />
+                  <label htmlFor={`off-${i}`} className={label}>{l}</label>
+                  <input id={`off-${i}`} type={type} disabled className={`${input} opacity-60`} />
                 </div>
               ))}
               <button type="button" disabled className={`${btnPrimary} w-full`}>{signup ? "Create account" : "Log in"}</button>

@@ -35,7 +35,7 @@ How to re-run: `SWEEP=1 npx playwright test e2e/sweep.spec.mjs` (screenshots + a
 
 ### QA-011 · P2 · components · Your trips jumps while it loads on phones
 
-Open. Found 2026-12-21. New with the QA-005 fix (the page was blank before, so nothing could move). On /trips with a trip saved, at phone width (Pixel 7, 412 px), layout shift is 0.147; Google's "good" limit is 0.1. Desktop is 0.
+**Fixed** 2026-12-21 (components, commit "UI: fix QA-002 to QA-008 and QA-011"), in `app/trips/page.js`: the arrows have a fixed place (beside the title on phones), and the loading state is a screen tall, so the footer starts out of view. CLS 0.000 with your steps (`TRIP=1 RUNS=5`). Waiting for QA to check. Found 2026-12-21. New with the QA-005 fix (the page was blank before, so nothing could move). On /trips with a trip saved, at phone width (Pixel 7, 412 px), layout shift is 0.147; Google's "good" limit is 0.1. Desktop is 0.
 
 "Loading your trips…" is shorter than the real line ("1 trip coming up. Next up: Lisbon in January."). When the trips load, the longer line pushes the two scroll arrows onto their own row, 68 px lower, and the footer jumps off the screen.
 
@@ -47,38 +47,38 @@ In the components agent's uncommitted files. Regression tests: `e2e/fixes.spec.m
 
 ### QA-002 · P3 · components · Privacy and terms show raw `#` headings on Windows checkouts
 
-**Fixed** 2026-12-21 (components, not committed yet), in `components/LegalDoc.js`: splits on `/\r?\n/`. **QA checked it 2026-12-21: the fix works.** Closes when it's committed. `components/LegalDoc.js` splits the markdown on `"\n"`. On a Windows checkout (`core.autocrlf=true`) the files have CRLF, so each line ends in `\r`, and the heading regex `^(#{1,4})\s+(.*)$` stops matching. Headings show as "# Privacy Policy", "## The short version". Linux builds (Vercel) get LF, so the live site is probably fine.
+**Fixed** 2026-12-21 (components, commit "UI: fix QA-002 to QA-008 and QA-011"), in `components/LegalDoc.js`: splits on `/\r?\n/`. **QA checked it 2026-12-21: the fix works.** Closes when it's committed. `components/LegalDoc.js` splits the markdown on `"\n"`. On a Windows checkout (`core.autocrlf=true`) the files have CRLF, so each line ends in `\r`, and the heading regex `^(#{1,4})\s+(.*)$` stops matching. Headings show as "# Privacy Policy", "## The short version". Linux builds (Vercel) get LF, so the live site is probably fine.
 
 Steps: on Windows, `npm run dev`, open /privacy. Expected: headings. Fix: split on `/\r?\n/`.
 
 ### QA-003 · P2 · components · Route page: city card squeezes its text into a narrow column on phones
 
-**Fixed** 2026-12-21 (components, not committed yet), in the route page: the text keeps a readable width, so on phones the button goes under it. **QA checked it 2026-12-21: the fix works.** Closes when it's committed. On /trips/[trip]/route at phone width (Pixel 7, 412 px), the city card keeps "Open Lisbon days" beside the text. The dates and "Three days, 1 planned. No place to stay added yet." wrap two words per line. Expected: the button goes under the text on narrow screens. Screenshot: run the sweep, see `test-results/sweep/mobile/light/trip_route.png`.
+**Fixed** 2026-12-21 (components, commit "UI: fix QA-002 to QA-008 and QA-011"), in the route page: the text keeps a readable width, so on phones the button goes under it. **QA checked it 2026-12-21: the fix works.** Closes when it's committed. On /trips/[trip]/route at phone width (Pixel 7, 412 px), the city card keeps "Open Lisbon days" beside the text. The dates and "Three days, 1 planned. No place to stay added yet." wrap two words per line. Expected: the button goes under the text on narrow screens. Screenshot: run the sweep, see `test-results/sweep/mobile/light/trip_route.png`.
 
 ### QA-004 · P2 · components · `/` is blank until JavaScript loads, then redirects
 
-**Fixed** 2026-12-21 (components, not committed yet), in `app/page.js`: an inline script redirects while the HTML is read. First paint ~0.7 s (production build, `measure.mjs`). **QA checked it 2026-12-21: the fix works.** Closes when it's committed. `app/page.js` is a client component that returns `null` and calls `router.replace()` in an effect. With mobile throttling, the first paint is at ~2.6 s (other pages ~0.7 s), and visitors then pay for a second page load. Idea: an inline `<script>` that does `location.replace` before paint, or render /trips/new's content at `/` and send returning visitors on from there.
+**Fixed** 2026-12-21 (components, commit "UI: fix QA-002 to QA-008 and QA-011"), in `app/page.js`: an inline script redirects while the HTML is read. First paint ~0.7 s (production build, `measure.mjs`). **QA checked it 2026-12-21: the fix works.** Closes when it's committed. `app/page.js` is a client component that returns `null` and calls `router.replace()` in an effect. With mobile throttling, the first paint is at ~2.6 s (other pages ~0.7 s), and visitors then pay for a second page load. Idea: an inline `<script>` that does `location.replace` before paint, or render /trips/new's content at `/` and send returning visitors on from there.
 
 ### QA-005 · P2 · components · `/trips` sends no HTML from the server
 
-**Fixed** 2026-12-21 (components, not committed yet), in `app/trips/page.js`: header, heading, card outlines and footer are in the server HTML. First paint ~0.76 s. **QA checked it 2026-12-21: the fix works.** Closes when it's committed. The server response for /trips has no visible text, not even the header and footer, so first paint waits for JavaScript (~2.7 s with mobile throttling, others ~0.7 s). Expected: the page shell (header, heading, footer) renders on the server and the trip cards fill in after.
+**Fixed** 2026-12-21 (components, commit "UI: fix QA-002 to QA-008 and QA-011"), in `app/trips/page.js`: header, heading, card outlines and footer are in the server HTML. First paint ~0.76 s. **QA checked it 2026-12-21: the fix works.** Closes when it's committed. The server response for /trips has no visible text, not even the header and footer, so first paint waits for JavaScript (~2.7 s with mobile throttling, others ~0.7 s). Expected: the page shell (header, heading, footer) renders on the server and the trip cards fill in after.
 
 ### QA-006 · P2 · components · Form fields without labels (screen readers can't name them)
 
-**Fixed** 2026-12-21 (components, not committed yet), in `components/AuthPage.js` and the import page. **QA checked it 2026-12-21: the fix works.** Closes when it's committed. Found by axe (critical).
+**Fixed** 2026-12-21 (components, commit "UI: fix QA-002 to QA-008 and QA-011"), in `components/AuthPage.js` and the import page. **QA checked it 2026-12-21: the fix works.** Closes when it's committed. Found by axe (critical).
 - /login and /signup when accounts aren't set up: the disabled placeholder form in `components/AuthPage.js` has `<label>`s with no `htmlFor` and inputs with no `id`.
 - /trips/[trip]/import-export: the hidden file `<input>` (line ~71) has no label. Give it `aria-label="Open a trip file"`, or `aria-hidden` plus `tabIndex={-1}`, since the visible "Choose a file" button opens it.
 
 ### QA-007 · P3 · components · Accessible names that don't match the visible text
 
-**Fixed** 2026-12-21 (components, not committed yet), in `components/DayCard.js` (aria-label dropped) and /trips/new (named "Depart Pick a day", or with the date). **QA checked it 2026-12-21: the fix works.** Closes when it's committed. axe `label-content-name-mismatch` (serious). Voice-control users say what they see, and it doesn't match:
+**Fixed** 2026-12-21 (components, commit "UI: fix QA-002 to QA-008 and QA-011"), in `components/DayCard.js` (aria-label dropped) and /trips/new (named "Depart Pick a day", or with the date). **QA checked it 2026-12-21: the fix works.** Closes when it's committed. axe `label-content-name-mismatch` (serious). Voice-control users say what they see, and it doesn't match:
 - /trips and the home trip card: day buttons have `aria-label="Open Day 1, Sun, Jan 10"` but show different text.
 - /trips/new: the Depart / Return buttons use `aria-labelledby="sdep-l"` / `"sret-l"` while showing "Pick a day" or the date.
 Fix: start the accessible name with the visible text, or drop the aria-label.
 
 ### QA-008 · P3 · components · A link on the Today page looks like plain text
 
-**Fixed** 2026-12-21 (components, not committed yet), in the today page. The link is "Add a starting point" (it goes to Day 1); underlined. **QA checked it 2026-12-21: the fix works.** Closes when it's committed. axe `link-in-text-block` (serious): the "Day 1" link (`.text-link`) on /trips/[trip]/today is only 2.64:1 against the surrounding text, with no underline. Add an underline.
+**Fixed** 2026-12-21 (components, commit "UI: fix QA-002 to QA-008 and QA-011"), in the today page. The link is "Add a starting point" (it goes to Day 1); underlined. **QA checked it 2026-12-21: the fix works.** Closes when it's committed. axe `link-in-text-block` (serious): the "Day 1" link (`.text-link`) on /trips/[trip]/today is only 2.64:1 against the surrounding text, with no underline. Add an underline.
 
 ## Requests
 

@@ -14,16 +14,13 @@ export function Skeleton({ className = "" }) {
   return <span aria-hidden="true" className={`block animate-pulse rounded-md bg-line motion-reduce:animate-none ${className}`} />;
 }
 
-export function LoadingTrips({ label = "Loading your trips…" }) {
+// The row of trip cards on Your trips.
+export function LoadingTrips() {
   return (
-    <div role="status" aria-label={label}>
-      <Skeleton className="h-14 w-64" />
-      <Skeleton className="mt-3 h-5 w-80 max-w-full" />
-      <div className="mt-7 flex gap-5 overflow-hidden">
-        {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-[420px] w-[320px] shrink-0" />
-        ))}
-      </div>
+    <div className="mt-7 flex gap-5 overflow-hidden pb-3 pl-1 pt-1">
+      {[0, 1, 2].map((i) => (
+        <Skeleton key={i} className="h-[420px] w-[320px] shrink-0" />
+      ))}
     </div>
   );
 }

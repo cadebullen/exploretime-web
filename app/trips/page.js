@@ -189,7 +189,50 @@ export default function HomePage() {
   const scrollRow = (dir) =>
     rowRef.current?.scrollBy({ left: dir * 340, behavior: "smooth" });
 
-  if (!trip) return null;
+  // The arrows have a fixed place (next to the title on phones), so nothing
+  // moves when the loading text is replaced by a longer line.
+  const heading = (text) => (
+    <section aria-labelledby="trips-h" className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2.5">
+      <h1 id="trips-h" className="font-display text-[clamp(44px,6vw,64px)] font-extrabold leading-none">
+        Your trips
+      </h1>
+      <p role="status" className="col-span-2 row-start-2 text-[17px] text-ink-muted sm:col-span-1">{text}</p>
+      <div className="col-start-2 row-start-1 flex items-center gap-2.5 sm:row-span-2 sm:self-end">
+        <button
+          type="button"
+          onClick={() => scrollRow(-1)}
+          aria-label="Scroll trips back"
+          className="flex h-12 w-12 items-center justify-center rounded-full border border-line-strong text-ink-muted hover:border-ink hover:text-ink"
+        >
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M15 6l-6 6 6 6" /></svg>
+        </button>
+        <button
+          type="button"
+          onClick={() => scrollRow(1)}
+          aria-label="Scroll trips forward"
+          className="flex h-12 w-12 items-center justify-center rounded-full bg-ink-surface text-[#F1F4F2] hover:opacity-90"
+        >
+          <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M9 6l6 6-6 6" /></svg>
+        </button>
+      </div>
+    </section>
+  );
+
+  // Rendered on the server too, so the page shows right away and the trips
+  // fill in once the browser has read them. A screen tall, so the footer
+  // starts out of view instead of jumping there.
+  if (!trip) {
+    return (
+      <div className="flex min-h-screen flex-col bg-paper font-sans text-ink">
+        <Navbar />
+        <main className="mx-auto w-full max-w-[1280px] min-[1800px]:max-w-[1600px] min-h-screen px-4 sm:px-8 pb-20 pt-12">
+          {heading(waitingForAccount ? "Getting your trips from your account…" : "Loading your trips…")}
+          <LoadingTrips />
+        </main>
+        <Footer />
+      </div>
+    );
+  }
 
   const cityName = getCityName(trip.destination);
   const upcoming = trips.filter((t) => !isPast(t));
@@ -214,50 +257,12 @@ export default function HomePage() {
       ? `You're in ${cityName}`
       : `Getting ready for ${cityName}`;
 
-  if (waitingForAccount && !trip) {
-    return (
-      <div className="flex min-h-screen flex-col bg-paper font-sans text-ink">
-        <Navbar />
-        <main className="mx-auto w-full max-w-[1280px] min-[1800px]:max-w-[1600px] flex-1 px-4 pt-10 sm:px-8">
-          <LoadingTrips label="Getting your trips from your account…" />
-        </main>
-        <Footer />
-      </div>
-    );
-  }
-
   return (
     <div className="flex min-h-screen flex-col bg-paper font-sans text-ink">
       <Navbar />
 
       <main className="mx-auto w-full max-w-[1280px] min-[1800px]:max-w-[1600px] px-4 sm:px-8 pb-20 pt-12">
-        {/* Your trips */}
-        <section aria-labelledby="trips-h" className="flex flex-wrap items-end justify-between gap-5">
-          <div>
-            <h1 id="trips-h" className="font-display text-[clamp(44px,6vw,64px)] font-extrabold leading-none">
-              Your trips
-            </h1>
-            <p className="mt-2.5 text-[17px] text-ink-muted">{subtitle}</p>
-          </div>
-          <div className="flex items-center gap-2.5">
-            <button
-              type="button"
-              onClick={() => scrollRow(-1)}
-              aria-label="Scroll trips back"
-              className="flex h-12 w-12 items-center justify-center rounded-full border border-line-strong text-ink-muted hover:border-ink hover:text-ink"
-            >
-              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M15 6l-6 6 6 6" /></svg>
-            </button>
-            <button
-              type="button"
-              onClick={() => scrollRow(1)}
-              aria-label="Scroll trips forward"
-              className="flex h-12 w-12 items-center justify-center rounded-full bg-ink-surface text-[#F1F4F2] hover:opacity-90"
-            >
-              <svg aria-hidden="true" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round"><path d="M9 6l6 6-6 6" /></svg>
-            </button>
-          </div>
-        </section>
+        {heading(subtitle)}
 
         <div
           ref={rowRef}

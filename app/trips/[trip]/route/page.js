@@ -133,7 +133,8 @@ function Route({ trip }) {
               <li key={`${st.id}:${st.from}`}>
                 <div className="flex flex-wrap items-center gap-5 rounded-md border border-line bg-surface p-[22px]">
                   <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-ink-surface font-display text-2xl font-black text-[#F1F4F2]">{i + 1}</span>
-                  <div className="min-w-0 flex-1">
+                  {/* Wide enough to read: on phones the buttons go below. */}
+                  <div className="min-w-0 flex-[1_1_min(240px,calc(100%-68px))]">
                     <p className="text-sm text-ink-muted">
                       {st.from === st.to ? `Day ${st.from}` : `Days ${st.from} to ${st.to}`}, {shortDate(stDays[0].date)}
                       {stDays.length > 1 ? ` to ${shortDate(stDays[stDays.length - 1].date)}` : ""}

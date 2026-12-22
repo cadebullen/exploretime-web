@@ -221,7 +221,7 @@ function Today({ trip }) {
             )}
             <div>
               <dt className="inline font-semibold">Where you&apos;re staying: </dt>
-              <dd className="inline">{start ? start.name : <Link href={dayPath(trip, day.n)} className="text-link">Add a starting point</Link>}</dd>
+              <dd className="inline">{start ? start.name : <Link href={dayPath(trip, day.n)} className="text-link underline">Add a starting point</Link>}</dd>
             </div>
           </dl>
         </div>

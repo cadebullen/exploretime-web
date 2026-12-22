@@ -23,7 +23,6 @@ export default function DayCard({ day, plan = [], weather = null, closedCount = 
       type="button"
       onClick={onClick}
       className="flex w-full flex-col gap-2 rounded-md border border-line bg-surface p-4 text-left transition-colors hover:border-field-border"
-      aria-label={`Open ${day.label}, ${label}`}
     >
       <div className="flex items-center justify-between gap-2">
         <span className="text-sm text-ink-muted">{label}</span>

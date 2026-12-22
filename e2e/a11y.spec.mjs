@@ -7,12 +7,6 @@ import { test, expect, createTrip, finishTripStyle } from "./fixtures.mjs";
 
 // "page rule" → QA id
 const KNOWN = {
-  "/login label": "QA-006",
-  "/signup label": "QA-006",
-  "/trip/import-export label": "QA-006",
-  "/trips label-content-name-mismatch": "QA-007",
-  "/trips/new label-content-name-mismatch": "QA-007",
-  "/trip/today link-in-text-block": "QA-008",
 };
 
 const PAGES = ["/trips", "/trips/new", "/community", "/top-trips", "/recommendations", "/flights",

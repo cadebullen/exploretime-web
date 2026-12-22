@@ -314,7 +314,8 @@ export default function NewTripPage() {
                   </span>
                   <button
                     type="button"
-                    aria-labelledby={`${id}-l`}
+                    id={`${id}-v`}
+                    aria-labelledby={`${id}-l ${id}-v`}
                     aria-expanded={calendarOpen}
                     onClick={() => setCalendarOpen((o) => !o)}
                     className={`${field} ${date ? "" : "font-semibold text-ink-muted"}`}

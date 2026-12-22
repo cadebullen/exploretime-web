@@ -68,7 +68,7 @@ function ImportExport({ trip }) {
             A trip downloaded from ExploreTime, on this device or another one.
             It&apos;s added as a new trip.
           </p>
-          <input ref={fileRef} type="file" accept="application/json,.json" className="sr-only" onChange={(e) => e.target.files?.[0] && importFile(e.target.files[0])} />
+          <input ref={fileRef} type="file" aria-label="Open a trip file" accept="application/json,.json" className="sr-only" onChange={(e) => e.target.files?.[0] && importFile(e.target.files[0])} />
           <button type="button" onClick={() => fileRef.current?.click()} className={`${btnInk} mt-4`}>
             Choose a file
           </button>

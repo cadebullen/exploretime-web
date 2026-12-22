@@ -46,7 +46,7 @@ const cells = (line) =>
     .map((c) => c.trim());
 
 function render(md) {
-  const lines = md.replace(/<!--[\s\S]*?-->/g, "").split("\n");
+  const lines = md.replace(/<!--[\s\S]*?-->/g, "").split(/\r?\n/);
   const blocks = [];
   let i = 0;
   while (i < lines.length) {

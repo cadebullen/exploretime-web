@@ -74,7 +74,7 @@ export async function createTrip(page) {
   await page.goto("/trips/new");
   await page.getByRole("textbox", { name: "To", exact: true }).fill("Lisb");
   await page.getByRole("button", { name: /Lisbon\s*Portugal/ }).click();
-  await page.getByRole("button", { name: "Depart", exact: true }).click();
+  await page.getByRole("button", { name: /^Depart/ }).click();
   // Next month's 10th to 12th: always in the future, whatever today is.
   await page.getByRole("button", { name: /next month/i }).click();
   await page.getByRole("gridcell", { name: "10" }).first().click();

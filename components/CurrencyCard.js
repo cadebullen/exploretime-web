@@ -66,7 +66,7 @@ export default function CurrencyCard({ destination, defaultFrom = null, onRate }
       </label>
       <div className="flex gap-2">
         <input
-          aria-label="Amount"
+          aria-label="Amount to convert"
           type="number"
           min="0"
           value={amount}
