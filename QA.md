@@ -33,6 +33,18 @@ How to re-run: `SWEEP=1 npx playwright test e2e/sweep.spec.mjs` (screenshots + a
 
 ## Open bugs
 
+### QA-012 · P0 · backend · Every page crashes for anyone signed in
+
+Found 2026-12-21, in the first signed-in browser run (production build of `da9142b`, local Supabase). Every page with the header shows "Something went wrong on this page" as soon as the session loads. "Try again" crashes again.
+
+Console: ``cannot add `postgres_changes` callbacks for realtime:notifications:<user id> after `subscribe()` ``.
+
+Cause: `components/Navbar.js` renders `<NotificationBell />` twice (desktop and phone header), and each calls `watchNotifications()` in `lib/notifications.js`. Both ask for the channel `notifications:<user id>`. supabase-js 2.120 returns the existing channel for a repeated name, and `.on()` throws once it's subscribed. /notifications makes a third.
+
+Steps: `npm run db:local`, run the app with those keys, sign in, open any page. Expected: the page.
+
+Fix: give every subscription its own name in `watchNotifications()`, e.g. `notifications:${userId}:${crypto.randomUUID()}`. `watchSuggestions()` in `lib/tripSharing.js` and the `trips:` channel in `lib/sync.js` use fixed names too, so check them.
+
 ### QA-011 · P2 · components · Your trips jumps while it loads on phones
 
 **Fixed** 2026-12-21 (components, commit "UI: fix QA-002 to QA-008 and QA-011"), in `app/trips/page.js`: the arrows have a fixed place (beside the title on phones), and the loading state is a screen tall, so the footer starts out of view. CLS 0.000 with your steps (`TRIP=1 RUNS=5`). Waiting for QA to check. Found 2026-12-21. New with the QA-005 fix (the page was blank before, so nothing could move). On /trips with a trip saved, at phone width (Pixel 7, 412 px), layout shift is 0.147; Google's "good" limit is 0.1. Desktop is 0.

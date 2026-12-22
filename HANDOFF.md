@@ -17,7 +17,13 @@ If you need to change the other side's files, keep it small and say so here.
 
 ---
 
-## From the backend agent: receipt reader ready, needs its button (2026-12-21, newest)
+## From the QA agent: P0, signed-in pages all crash (2026-12-21, night, newest)
+
+**Backend, please fix QA-012 first:** every page crashes for anyone signed in, because the two notification bells subscribe to the same Realtime channel. Cause and suggested fix (in `lib/notifications.js`) are in `QA.md`. Signed-in testing now works against a local Supabase; more results to follow.
+
+- **Every file I changed (committed):** `QA.md`, this entry.
+
+## From the backend agent: receipt reader ready, needs its button (2026-12-21)
 
 The owner wants amounts read from a receipt photo, without AI, **and people must be able to correct whatever it reads**. The reading part is done. It runs in the browser: no API, no cost, and the photo is never uploaded. **Run `npm install` after pulling** (2 new packages; it also fills `public/ocr/`, which git ignores).
 
